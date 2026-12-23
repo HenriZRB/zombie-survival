@@ -36,6 +36,7 @@ tags: { name: 'Tags', kind: 'monnaie', r: 'legende', part: 0, desc: 'Metal dog t
   pierre: { name: 'Stone', kind: 'materiau', r: 'commun', part: 3, desc: 'Heavy and solid. For walls and foundations.', pack: [6, 16] },
   brique: { name: 'Bricks', kind: 'materiau', r: 'peu', part: 3, desc: 'For clean, strong walls.', pack: [8, 20] },
   metal: { name: 'Metal', kind: 'materiau', r: 'peu', part: 3, desc: 'For reinforced walls, tools and roofs.', pack: [5, 14] },
+  cuivre: { name: 'Copper', kind: 'materiau', r: 'peu', part: 3, desc: 'Break opened chests to get it. For energy cells, mines and turrets.', pack: [3, 8] },
   verre: { name: 'Glass', kind: 'materiau', r: 'peu', part: 3, desc: 'For windows.', pack: [3, 8] },
   tissu: { name: 'Cloth', kind: 'materiau', r: 'commun', part: 3, desc: 'For bandages, beds and rugs.', pack: [4, 10] },
   peau: { name: 'Hide', kind: 'materiau', r: 'peu', part: 0, desc: 'Taken from animals. For gear and rugs.', pack: [1, 3] },
@@ -52,14 +53,14 @@ tags: { name: 'Tags', kind: 'monnaie', r: 'legende', part: 0, desc: 'Metal dog t
 // place prise dans le sac : 1 par objet, plus pour ce qui est encombrant ; rien pour les munitions, les matériaux et les Tags
 export const FREE = new Set(['munition', 'materiau', 'monnaie', 'outil']);
 export const sizeOf = id => { const d = ITEMS[id]; return !d || FREE.has(d.kind) ? 0 : d.kind === 'arme' ? 10 : d.kind === 'pose' ? 5 : 1; };
-export const MATS = ['bois', 'pierre', 'brique', 'metal', 'verre', 'tissu', 'peau'];
+export const MATS = ['bois', 'pierre', 'brique', 'metal', 'cuivre', 'verre', 'tissu', 'peau'];
 
 // coffres : chances par rareté et nombre d'objets
 export const CHESTS = {
-  caisse: { name: 'Wooden Crate', n: [2, 4], tags: [0.70, 5, 20], mats: [1, 2], w: { commun: 70, peu: 24, rare: 5.5, epique: 0.5, legende: 0 } },
-  malle: { name: 'Travel Trunk', n: [3, 5], tags: [0.85, 12, 45], mats: [1, 2], w: { commun: 44, peu: 36, rare: 16.5, epique: 3.3, legende: 0.2 } },
-  militaire: { name: 'Military Case', n: [3, 5], tags: [1, 30, 90], mats: [0, 1], w: { commun: 24, peu: 38, rare: 28, epique: 9.2, legende: 0.8 } },
-  coffre: { name: 'Strongbox', n: [4, 6], tags: [1, 120, 400], mats: [0, 0], w: { commun: 6, peu: 26, rare: 40, epique: 23, legende: 5 } },
+  caisse: { name: 'Wooden Crate', n: [2, 4], tags: [1, 55, 110], mats: [1, 2], w: { commun: 70, peu: 24, rare: 5.5, epique: 0.5, legende: 0 } },
+  malle: { name: 'Travel Trunk', n: [3, 5], tags: [1, 80, 170], mats: [1, 2], w: { commun: 44, peu: 36, rare: 16.5, epique: 3.3, legende: 0.2 } },
+  militaire: { name: 'Military Case', n: [3, 5], tags: [1, 130, 260], mats: [0, 1], w: { commun: 24, peu: 38, rare: 28, epique: 9.2, legende: 0.8 } },
+  coffre: { name: 'Strongbox', n: [4, 6], tags: [1, 350, 800], mats: [0, 0], w: { commun: 6, peu: 26, rare: 40, epique: 23, legende: 5 } },
 };
 // goût du lieu : multiplie la chance de certains objets
 export const TASTE = {
@@ -71,3 +72,6 @@ export const worth = id => { const d = ITEMS[id]; return d ? RV[d.r] + KV[d.kind
 // se ramasse tout seul en passant à côté
 export const AUTO = new Set(['munition', 'materiau', 'monnaie']);
 export const add = (id, d) => { ITEMS[id] = d; };
+
+// casser un coffre vide : ce qu'il rend
+export const BREAK = { caisse: [['bois', 9, 14], ['cuivre', 1, 3], ['metal', 1, 2]], malle: [['bois', 6, 10], ['cuivre', 2, 4], ['tissu', 2, 4]], militaire: [['metal', 7, 12], ['cuivre', 4, 7]], coffre: [['metal', 14, 20], ['cuivre', 7, 12]] };

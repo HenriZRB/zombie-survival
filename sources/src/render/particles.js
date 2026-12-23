@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mat, COMMON, LIGHT, OUT } from './shared.js';
 
-export const PT = { smoke: 0, spark: 1, fire: 2, chip: 3, flash: 4, drop: 5, ring: 6, glow: 7 };
+export const PT = { smoke: 0, spark: 1, fire: 2, chip: 3, flash: 4, drop: 5, ring: 6, glow: 7, splash: 8, jet: 9, flame: 10 };
 const BLEND = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const VS = /* glsl */`
 ${COMMON}
@@ -23,8 +23,11 @@ void main(){ int k=int(vT.x+.5); float l=vT.y, sd=vT.z, r=length(vQ); vec3 c=vec
  else if(k==4){ float an=atan(vQ.y,vQ.x), ra=.5+.5*sin(an*(5.+floor(sd*3.))+sd*20.); ra*=.55+.45*sin(an*9.+sd*50.); float e=smoothstep(.18+.82*ra*ra,.0,r); e=e*e+.9*smoothstep(.34,.0,r); c=mix(vec3(1.,.46,.13),vec3(1.,.88,.62),smoothstep(.4,1.2,e))*uGlow*e*vC.a*3.4*vC.rgb; }
  else if(k==5){ if(r>1.) discard; vec3 li=ambient(vec3(0.,1.,0.))*indoor(vP)+uSunCol*.7; float hi=smoothstep(.35,.0,length(vQ-vec2(-.3,.35))); a=vC.a*smoothstep(1.,.8,r); c=(vC.rgb*li+hi*li*.6)*a; }
  else if(k==6){ float w=.10+.12*(1.-l); float e=smoothstep(w,0.,abs(r-.82)); a=e*vC.a*(1.-l); c=vC.rgb*(ambient(vec3(0.,1.,0.))+uSunCol*.6)*a; }
+ else if(k==8){ if(r>1.) discard; float an=atan(vQ.y,vQ.x); vec4 n=texture(uNoise,vQ*.30+sd*vec2(5.7,2.3)), m=texture(uNoise,vQ*.95+sd*vec2(2.1,8.3)); float ray=texture(uNoise,vec2(an*.62+sd*9.,r*.16+sd*3.)).x; float f=(1.-r)*.95+(n.x-.5)*1.15+(ray-.5)*1.5+(m.x-.5)*.55-l*.72; a=smoothstep(.20,.27,f)*vC.a; vec3 li=ambient(vec3(0.,.6,0.))*indoor(vP)+uSunCol*.55; for(int i=0;i<4;i++){ vec3 q=uPt[i].xyz-vP; float d2=dot(q,q), rr=uPt[i].w; li+=uPc[i]*pow(sat(1.-d2/(rr*rr)),2.)/(.5+d2)*.5; } float th=smoothstep(.22,.75,f); vec2 gr=vec2(dFdx(f),dFdy(f)); float hi=smoothstep(.55,.95,m.y+.35*th)*th; c=(vC.rgb*mix(1.35,.42,th)*li+hi*li*.10+gr.x*0.)*a; }
+ else if(k==9){ float w=abs(vQ.x), y=.5+.5*vQ.y; float n=texture(uNoise,vec2(sd*7.+vQ.x*.10,y*.35+sd*3.)).x; float wd=smoothstep(0.,.55,y)*(.35+1.1*n)*smoothstep(1.02,.86,y); a=smoothstep(wd,wd*.70,w)*step(.05,wd)*vC.a; vec3 li=ambient(vec3(0.,.8,0.))*indoor(vP)+uSunCol*.6; float hi=smoothstep(.30,.0,abs(vQ.x+.25))*wd; c=(vC.rgb*li+hi*li*.10)*a; }
+ else if(k==10){ float y=1.-(.5+.5*vQ.y), x=abs(vQ.x); y=.5+.5*vQ.y; float n=texture(uNoise,vec2(vQ.x*.25+sd*9.,y*.45+sd*5.)).x; float wd=smoothstep(0.,.18,y)*pow(1.-y,.75)*(.55+.9*n); float e=smoothstep(wd,wd*.15,x); float co=smoothstep(wd*.45,0.,x)*smoothstep(.75,.1,y); c=(vec3(1.,.40,.10)*e*1.6+vec3(1.,.86,.58)*co*3.4)*uGlow*vC.a; }
  else { float e=pow(sat(1.-r),2.5); c=vC.rgb*uGlow*e*vC.a; }
- if(a<.002&&dot(c,vec3(1.))<.0005) discard; oCol=vec4(k==1||k==4||k==7?c:mix(c,fogged(c/max(a,.02),vP)*a,step(.02,a)*step(float(k),1.)),a); }`;
+ if(a<.002&&dot(c,vec3(1.))<.0005) discard; oCol=vec4(k==1||k==4||k==7||k==10?c:mix(c,fogged(c/max(a,.02),vP)*a,step(.02,a)*step(float(k),1.)),a); }`;
 
 export class Particles {
   constructor(q, S, scene, map) {
@@ -38,7 +41,7 @@ export class Particles {
   update(dt, cam, wx, wz) {
     const F = this.F, A = this.ib.array; for (let i = 0; i < this.n; i++) { F.t[i] += dt; if (F.t[i] >= F.T[i]) { this.n--; if (i < this.n) { this.copy(i, this.n); i--; } continue; } const q = Math.exp(-F.d[i] * dt), sm = F.k[i] === 0; F.vx[i] = F.vx[i] * q + (sm ? wx * dt * 0.9 : 0); F.vy[i] = F.vy[i] * q - F.g[i] * dt; F.vz[i] = F.vz[i] * q + (sm ? wz * dt * 0.9 : 0); F.x[i] += F.vx[i] * dt; F.y[i] += F.vy[i] * dt; F.z[i] += F.vz[i] * dt; F.r[i] += F.vr[i] * dt; if (F.b[i] > 0 && F.vy[i] < 0) { const h = this.map.height(F.x[i], F.z[i]) + 0.012; if (F.y[i] < h) { F.y[i] = h; F.vy[i] *= -F.b[i]; F.vx[i] *= 0.45; F.vz[i] *= 0.45; F.vr[i] *= 0.4; if (Math.abs(F.vy[i]) < 0.4) { F.vy[i] = F.vx[i] = F.vz[i] = F.vr[i] = 0; F.g[i] = 0; F.b[i] = 0; } } } }
     const n = this.n, O = this.ord; O.length = n; for (let i = 0; i < n; i++) O[i] = [i, (F.x[i] - cam.x) ** 2 + (F.y[i] - cam.y) ** 2 + (F.z[i] - cam.z) ** 2]; O.sort((a, b) => b[1] - a[1]);
-    for (let j = 0; j < n; j++) { const i = O[j][0], o = j * 16, u = F.t[i] / F.T[i], k = F.k[i], ez = k === 0 || k === 2 || k === 6 ? 1 - (1 - u) ** 2.4 : u; A[o] = F.x[i]; A[o + 1] = F.y[i]; A[o + 2] = F.z[i]; A[o + 3] = F.s0[i] + (F.s1[i] - F.s0[i]) * ez; const st = F.st[i]; A[o + 4] = F.vx[i] * st; A[o + 5] = F.vy[i] * st; A[o + 6] = F.vz[i] * st; A[o + 7] = F.r[i]; A[o + 8] = F.cr[i]; A[o + 9] = F.cg[i]; A[o + 10] = F.cb[i]; const fade = k === 0 ? Math.min(1, u * 9) * (1 - u) ** 0.8 : k === 3 || k === 5 ? Math.min(1, (1 - u) * 5) : k === 4 ? 1 - u * 0.6 : 1 - u * u; A[o + 11] = F.a[i] * fade; A[o + 12] = k; A[o + 13] = u; A[o + 14] = F.sd[i]; A[o + 15] = 0; }
+    for (let j = 0; j < n; j++) { const i = O[j][0], o = j * 16, u = F.t[i] / F.T[i], k = F.k[i], ez = k === 0 || k === 2 || k === 6 || k === 8 ? 1 - (1 - u) ** 2.4 : u; A[o] = F.x[i]; A[o + 1] = F.y[i]; A[o + 2] = F.z[i]; A[o + 3] = F.s0[i] + (F.s1[i] - F.s0[i]) * ez; const st = F.st[i]; A[o + 4] = F.vx[i] * st; A[o + 5] = F.vy[i] * st; A[o + 6] = F.vz[i] * st; A[o + 7] = F.r[i]; A[o + 8] = F.cr[i]; A[o + 9] = F.cg[i]; A[o + 10] = F.cb[i]; const fade = k === 0 ? Math.min(1, u * 9) * (1 - u) ** 0.8 : k === 3 || k === 5 || k === 9 ? Math.min(1, (1 - u) * 5) : k === 8 ? 1 : k === 4 ? 1 - u * 0.6 : 1 - u * u; A[o + 11] = F.a[i] * fade; A[o + 12] = k; A[o + 13] = u; A[o + 14] = F.sd[i]; A[o + 15] = 0; }
     const g = this.mesh.geometry; g.instanceCount = n; this.mesh.visible = n > 0; if (n) { this.ib.clearUpdateRanges(); this.ib.addUpdateRange(0, n * 16); this.ib.needsUpdate = true; }
   }
   dispose() { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mat.dispose(); }

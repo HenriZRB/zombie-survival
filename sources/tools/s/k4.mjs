@@ -1,0 +1,8 @@
+// conduite : vue de derrière dans un dérapage, vue intérieure, passage de vitesse
+const sh = b => new Function(`const g = __rz; return (async () => { ${b}; g.T.draw(1); return (g.err || 'ok') + ' ' + (g.cars.cur ? (g.cars.cur.speed * 3.6).toFixed(0) + ' km/h rapport ' + g.cars.cur.gear : ''); })();`);
+const I = o => `window.__I = ${o};`;
+export default [
+  sh(`const P0 = g.input.poll.bind(g.input); window.__I = {}; g.input.poll = () => Object.assign(P0(), { x: 0, y: 0, pedals: {} }, window.__I); g.fauna.max = 0; g.fauna.gift = false; g.horde.cap = 0; g.hour = 10; const r = g.map.roads.filter(r => !r.street)[0], i = Math.floor(r.x.length * 0.42), c = g.cars.L.find(c => c.kind === 'hatch'), V = g.THREE.Vector3; const x = r.x[i], z = r.z[i]; g.cars.solid(c, false); c.p.set(x, g.map.height(x, z) + 0.05, z); c.q.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-(r.z[i + 3] - z), r.x[i + 3] - x)); g.body.place(x + 2, z + 2); while (g.world.stream(x, z, 50) > 0); c.ok = true; c.bad = false; g.cars.rest(c); g.takeCar(c); g.T.step(150); g.T.icons(); ${I('{ pedals: { gas: true } }')} g.T.step(200)`),
+  sh(I('{ pedals: { gas: true }, x: 0.9 }') + ` g.T.step(24)`), sh(I('{ pedals: { hand: true }, x: 1 }') + ` g.T.step(22)`), sh(`g.T.step(20)`),
+  sh(I('{ pedals: { gas: true } }') + ` g.cam.fp = true; g.cam.zd = 0.9; g.T.step(70)`), sh(I('{ pedals: { gas: true }, x: 0.55 }') + ` g.T.step(26)`), sh(I('{ pedals: { gas: true } }') + ` { let n = 0; const a = g.cars.cur.gear; while (g.cars.cur.gear === a && n++ < 260) g.T.step(1); g.T.step(14); }`), sh(I('{ pedals: { brake: true } }') + ` g.T.step(16)`),
+];

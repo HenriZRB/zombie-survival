@@ -56,6 +56,8 @@ export class Animator {
   /* s : x y z, yaw (orientation), vx vz vy, ax az (accélération), grounded, landed, hg (hauteur au-dessus du sol), ground(x,z), normal(x,z,out),
          lookYaw lookPitch, stance (rotation du buste), wide (jambes écartées, arme en main), aim 0-1, climb null|{u, kind, hands} */
   // coup reçu : le buste part dans le sens du choc, l'épaule touchée recule, la tête suit avec un temps de retard. dx dz : sens du choc
+  // recul encaissé par l'épaule droite : le buste part en arrière et pivote
+  punch(k) { const O = this.o; O.vp -= 2.6 * k; O.va += 1.1 * k; O.vy -= 0.5 * k; }
   flinch(dx, dz, yaw, k = 1) { const O = this.o, f = dx * Math.sin(yaw) + dz * Math.cos(yaw), l = dx * Math.cos(yaw) - dz * Math.sin(yaw); O.vp += f * 4.8 * k; O.vr += l * 4.8 * k; O.vy -= 1.0 * k; O.va += 3.2 * k; this.fl = { t: 0, s: Math.abs(l) > 0.25 ? Math.sign(l) : Math.random() < 0.5 ? 1 : -1, b: f > 0 ? 1 : -0.7, k }; if (this.fid) this.fid = null; }
   // assis au volant ; s.sit : p hanches et q orientation de la voiture (monde), lat lon (accélérations), look, lookP, gas, brake
   sitting(s, dt) {

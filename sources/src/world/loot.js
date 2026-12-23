@@ -43,7 +43,7 @@ export class Loot {
   prop(t, x, y, z, s, yaw, tilt) { Q.setFromAxisAngle(UP, yaw); if (tilt) { this.w.map.normal(x, z, N, 0.6); Q2.setFromUnitVectors(UP, N.set(N.x * tilt, N.y, N.z * tilt).normalize()); Q.premultiply(Q2); } const c = this.chunk(x, z); if (!Array.isArray(c.types[t])) c.types[t] = Array.from(c.types[t] || []); c.types[t].push(x, y, z, s, Q.x, Q.y, Q.z, Q.w); return c; }
   chest(id, type, x, z, yaw, o = {}) {
     const M = this.w.map, y = o.y ?? M.height(x, z), c = { id, type, x, y: y - 0.012, z, yaw, taste: o.taste, name: this.C[type].name, q: new THREE.Quaternion().setFromAxisAngle(UP, yaw), flat: o.y !== undefined }; if (!c.flat) { M.normal(x, z, N, 0.7); Q2.setFromUnitVectors(UP, N.normalize()); c.q.premultiply(Q2); }
-    c.h = hash(id); const [hx, hz, h] = this.C[type].half, bx = Colliders.box(x, z, hx, hz, yaw, y - 0.5, y + h, 1); if (o.late) this.w.colliders.add('k' + id, [bx]); else this.chunk(x, z).col.push(bx); this.chests.push(c); return c;
+    c.h = hash(id); const [hx, hz, h] = this.C[type].half, bx = c.bx = Colliders.box(x, z, hx, hz, yaw, y - 0.5, y + h, 1); c.by = [bx.y0, bx.y1]; if (o.late) this.w.colliders.add('k' + id, [bx]); else this.chunk(x, z).col.push(bx); this.chests.push(c); return c;
   }
   // coffres d'un bâtiment qui vient d'être construit, puis rangé
   late(e) { if (this.chests.some(c => c.id === e.id)) return; const c = this.chest(e.id, e.type, e.x, e.z, e.yaw, { y: e.y, taste: e.taste, late: true }); c.a = this.state[c.id] ? OPEN : 0; this.show(c); }
@@ -75,8 +75,13 @@ export class Loot {
 
   // ---------------------------------------------------------------- partie en cours
   load(s, seed, items) { this.state = s && typeof s === 'object' ? s : {}; this.seed = seed || 1; this.anim.clear(); this.ground.clear(); this.opened = Object.keys(this.state).length; for (const c of this.chests) { c.a = this.state[c.id] ? OPEN : 0; this.show(c); } for (const d of Array.isArray(items) ? items : []) if (Array.isArray(d) && Array.isArray(d[3])) for (const q of Array.isArray(d[3][0]) ? d[3] : [d[3]]) if (ITEMS[q[0]] && q[1] > 0) this.ground.add(d[0], d[1], d[2], q); }
+  // cassé : plus de modèle ni d'obstacle, jusqu'à ce qu'un autre coffre prenne sa place
+  gone(c) { const w = this.w, key = 'k' + c.id; if (c.on) { w.types[c.type].remove(key); w.types[c.type + '_lid'].remove(key); c.on = false; } if (c.bx) c.bx.y0 = c.bx.y1 = -1e6; this.anim.delete(c.id); w.changed = true; }
+  smash(c) { const s = this.state[c.id]; if (!s || s.b) return false; s.b = 1; this.gone(c); return true; }
+  // coffre déjà ouvert, devant le joueur
+  empty(x, y, z, fx, fz) { let b = null, bd = 2.0; for (const c of this.chests) { const s = this.state[c.id]; if (!s || s.b || this.anim.has(c.id)) continue; const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > bd || Math.abs(c.y - y) > 1.4 || (d > 0.8 && (dx * fx + dz * fz) / d < 0.2)) continue; bd = d; b = c; } return b; }
   show(c) {
-    const w = this.w, key = 'k' + c.id, h = this.C[c.type].hinge, a = [c.x, c.y, c.z, 1, c.q.x, c.q.y, c.q.z, c.q.w]; if (!c.on) { w.types[c.type].set(key, new Float32Array(a), c.x, c.z); c.on = true; } P.set(...h).applyQuaternion(c.q); Q.copy(c.q).multiply(Q2.setFromAxisAngle(Zx, c.a)); w.types[c.type + '_lid'].set(key, new Float32Array([c.x + P.x, c.y + P.y, c.z + P.z, 1, Q.x, Q.y, Q.z, Q.w]), c.x, c.z); w.changed = true;
+    if (this.state?.[c.id]?.b) { this.gone(c); return; } if (c.bx && c.bx.y0 < -9e5) [c.bx.y0, c.bx.y1] = c.by; const w = this.w, key = 'k' + c.id, h = this.C[c.type].hinge, a = [c.x, c.y, c.z, 1, c.q.x, c.q.y, c.q.z, c.q.w]; if (!c.on) { w.types[c.type].set(key, new Float32Array(a), c.x, c.z); c.on = true; } P.set(...h).applyQuaternion(c.q); Q.copy(c.q).multiply(Q2.setFromAxisAngle(Zx, c.a)); w.types[c.type + '_lid'].set(key, new Float32Array([c.x + P.x, c.y + P.y, c.z + P.z, 1, Q.x, Q.y, Q.z, Q.w]), c.x, c.z); w.changed = true;
   }
   // tirage du contenu
   roll(c, bag, day) {

@@ -1,6 +1,6 @@
 # Suivi du RPG zombie
 
-Dernière mise à jour : 23 décembre 2026, version 16.
+Dernière mise à jour : 23 décembre 2026, version 17.
 
 - Jeu en ligne : https://henrizrb.github.io/zombie-survival/
 - Dépôt : HenriZRB/zombie-survival. `index.html` est le jeu complet, `sources/` contient le code et ce fichier.
@@ -51,6 +51,7 @@ Dernière mise à jour : 23 décembre 2026, version 16.
 | 14 | 25 cabanes et 5 lieux isolés |
 | 15 | Défenses à poser, largage, faim, zombies dans la galerie |
 | 16 | Nuits de lune rouge, sons équilibrés, peinture des étages ajoutés corrigée |
+| 17 | Poids des armes, balles et sang refaits, gestes de soin, viande lancée au chien, portière et moteur physique Rapier, coffres à casser, cuivre |
 
 ## Décisions prises
 
@@ -66,6 +67,8 @@ Dernière mise à jour : 23 décembre 2026, version 16.
 - **Qualité** : `hd` choisi seul sur les iPhone récents, `tel` sinon, `moyen` et `ultra` sur PC. Si le jeu est fermé de force par le téléphone, il redémarre en `tel`.
 - **Sauvegarde** : toutes les 10 s, à la pause et à la fermeture, avec Export et Import en texte.
 - **Matières, modèles, sons** : tout est calculé au chargement. Rien n'est téléchargé.
+- **Moteur physique** : Rapier 0.19.3 (Apache 2.0), inclus dans le fichier, pour la voiture conduite. Les voitures garées gardent l'ancien calcul, plus léger.
+- **Économie** : environ 1 000 Tags dans les 10 premiers coffres, pour une première maison à 900 Tags ou moins.
 
 ## Erreur corrigée à retenir
 
