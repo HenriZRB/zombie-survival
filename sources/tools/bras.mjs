@@ -1,0 +1,12 @@
+// suit le bras gauche image par image en courant : vitesse des mains et des coudes dans le repère du corps, à-coups
+import { open } from './browser.mjs';
+const { b, p } = await open(process.cwd() + '/' + (process.argv[2] || 'dist/index.html'), { width: 500, height: 300, touch: true, wait: null, quiet: true, opt: 'tel' }); await p.waitForFunction('window.__rz && window.__rz.ready', null, { timeout: 600000 });
+console.log(await p.evaluate(() => {
+  const g = __rz, D0 = g.draw, out = []; g.draw = () => {}; const P = g.input.poll.bind(g.input); let I = {}; g.input.poll = () => Object.assign(P(), I); const BI = {}; const r = g.actor.anim.r, names = ['armL', 'foreL', 'handL', 'armR', 'foreR', 'handR']; const arms = g.actor.arms.arm; const id = [arms[0].A, arms[0].F, arms[0].H, arms[1].A, arms[1].F, arms[1].H];
+  for (const [nom, cur, J] of [['pistolet marche', 1, { y: 0.45 }], ['pistolet trot', 1, { y: 0.9 }], ['pistolet sprint', 1, { y: 1, run: true }], ['fusil trot', 0, { y: 0.9 }], ['fusil sprint', 0, { y: 1, run: true }], ['couteau sprint', 2, { y: 1, run: true }], ['mains nues sprint', -1, { y: 1, run: true }]]) {
+    g.body.place(-700, 1100); g.cam.yaw = 2.4; g.body.yaw = 2.4 + Math.PI; g.world.dirty = true; while (g.world.stream(-700, 1100, 50) > 0); g.actor.anim.first = true; g.bag.cur = cur; g.bag.ver++; g.cbt.sync(true); I = {}; for (let i = 0; i < 40; i++) g.update(1 / 60); I = { x: 0, ...J }; for (let i = 0; i < 70; i++) g.update(1 / 60);
+    const T = []; for (let i = 0; i < 90; i++) { g.update(1 / 60); const c = Math.cos(g.p.yaw), s = Math.sin(g.p.yaw); T.push(id.map(k => { const q = r.wp[k], x = q.x - g.p.x, y = q.y - g.p.y, z = q.z - g.p.z; return [x * c - z * s, y, x * s + z * c]; })); }
+    const st = names.map((n, k) => { let m = 0, a = 0, at = 0, sum = 0; for (let i = 2; i < T.length; i++) { const v = Math.hypot(...[0, 1, 2].map(j => T[i][k][j] - T[i - 1][k][j])) * 60, ac = Math.hypot(...[0, 1, 2].map(j => T[i][k][j] - 2 * T[i - 1][k][j] + T[i - 2][k][j])) * 3600; m = Math.max(m, v); if (ac > a) { a = ac; at = i; } sum += ac; } return `${n} v ${m.toFixed(1)} a ${a.toFixed(0)}/${(sum / 88).toFixed(0)}@${at}`; }); out.push(nom.padEnd(20) + st.join('  '));
+    if (nom.includes('sprint') && cur > 0) out.push('   main gauche : ' + T.slice(0, 40).map(t => t[2].map(x => (x * 100).toFixed(0)).join(',')).join(' '));
+  } return out.join('\n');
+})); await b.close();

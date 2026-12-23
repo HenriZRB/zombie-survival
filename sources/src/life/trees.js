@@ -1,0 +1,54 @@
+// Arbres à abattre : l'entaille, l'arbre qui tremble, la chute, le bois, la souche. Il repousse après trois jours.
+import * as THREE from 'three';
+import { SPECIES } from '../models/trees.js';
+import { PT, DT } from '../render/particles.js';
+import { clamp, smooth } from '../world/noise.js';
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + (b - a) * Math.random(), Y = V(0, 1, 0), O = -1536, NC = 31, DAYS = 3;
+const CHIP = { bouleau: [0.60, 0.46, 0.28], sapin: [0.55, 0.36, 0.18], pin: [0.56, 0.36, 0.18] }, LEAF = { chene: [0.13, 0.17, 0.05], bouleau: [0.24, 0.26, 0.08], pin: [0.07, 0.11, 0.05], sapin: [0.05, 0.09, 0.04], saule: [0.17, 0.21, 0.08], mort: [0.20, 0.15, 0.10] };
+export class Lumber {
+  constructor(g) { this.g = g; this.hp = new Map(); this.live = new Map(); this.n = 0; this.check = 0; }
+  // arbre debout le plus proche, devant le joueur
+  near(p, fx, fz, max = 1.75) {
+    const W = this.g.world, i0 = Math.floor((p.x - O) / 100), j0 = Math.floor((p.z - O) / 100); let b = null, bd = max; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const c = W.chunks.get(W.key(i, j)); if (!c || Math.abs(c.x - p.x) > 56 || Math.abs(c.z - p.z) > 56) continue; for (const t of c.col) { const dx = t.x - p.x, dz = t.z - p.z; if (Math.abs(dx) > 3.4 || Math.abs(dz) > 3.4) continue; const T = W.trees[t.id], r = T.trunkR * t.s, d = Math.hypot(dx, dz) - r; if (d > bd || (dx * fx + dz * fz) / Math.max(0.2, Math.hypot(dx, dz)) < 0.15 || Math.abs(t.y - p.y) > 1.6) continue; const k = c.i + ',' + c.j + ',' + t.n; if (W.cut[k] || this.live.get(k)?.fall) continue; bd = d; b = { k, t, T, c, r, name: T.name.replace(/ \d+$/, ''), d }; } } return b;
+  }
+  // arbre dont on a touché le tronc
+  at(p) { const n = this.near({ x: p.x, z: p.z, y: this.g.p.y }, 0, 0, 0.6); return n; }
+  // l'arbre quitte la liste des arbres fixes : on peut le faire bouger
+  wake(q) {
+    let L = this.live.get(q.k); if (L) return L; const W = this.g.world, { t, c } = q, a = W.types['arbre' + t.id]; L = { ...q, key: 'vif' + (++this.n), sx: 0, sz: 0, vx: 0, vz: 0, fall: null, q0: new THREE.Quaternion(), arr: new Float32Array(8), idle: 0 }; const src = a.chunks.get(W.key(c.i, c.j)); if (src) for (let i = 0; i < src.a.length; i += 8) if (Math.abs(src.a[i] - t.x) < 0.01 && Math.abs(src.a[i + 2] - t.z) < 0.01) { L.arr.set(src.a.subarray(i, i + 8)); break; } L.q0.set(L.arr[4], L.arr[5], L.arr[6], L.arr[7]); W.hideTree(c, t.n); this.live.set(q.k, L); this.pose(L); return L;
+  }
+  pose(L) { const W = this.g.world, q = new THREE.Quaternion(); if (L.fall) q.setFromAxisAngle(L.fall.ax, L.fall.a).multiply(L.q0); else { const l = Math.hypot(L.sx, L.sz); if (l > 1e-5) q.setFromAxisAngle(V(L.sz / l, 0, -L.sx / l), l).multiply(L.q0); else q.copy(L.q0); } const a = L.arr; a[4] = q.x; a[5] = q.y; a[6] = q.z; a[7] = q.w; if (L.fall) { a[1] = L.t.y + L.fall.up; a[3] = L.t.s * L.fall.sc; } W.types['arbre' + L.t.id].set(L.key, a, L.t.x, L.t.z); W.changed = true; }
+  // coup de hache ; dir : sens de la frappe ; pw : force de l'outil
+  hit(q, p, dir, pw) {
+    const g = this.g, P = g.cbt.pt, L = this.wake(q), sp = SPECIES[Math.floor(q.t.id / 3)], size = q.r, need = clamp(Math.round(2.4 + size * 13), 3, 9); let hp = this.hp.get(q.k) ?? need; hp -= pw; this.hp.set(q.k, hp); const n = V(q.t.x - p.x, 0, q.t.z - p.z).normalize().multiplyScalar(-1), at = V(q.t.x + n.x * size * 0.98, q.t.y + 0.86, q.t.z + n.z * size * 0.98), c = CHIP[sp] || [0.50, 0.34, 0.18];
+    for (let i = 0; i < 22; i++) P.add({ k: PT.chip, p: at, v: V(n.x * rnd(0.8, 3.6) + rnd(-1.4, 1.4), rnd(0.4, 3.4), n.z * rnd(0.8, 3.6) + rnd(-1.4, 1.4)), s: rnd(0.012, 0.042), T: rnd(0.8, 1.8), g: 9.8, vr: rnd(-16, 16), c: c.map(v => v * rnd(0.8, 1.15)), a: 1, b: 0.25 }); for (let i = 0; i < 3; i++) P.add({ k: PT.smoke, p: at, v: V(n.x * 0.8 + rnd(-0.4, 0.4), 0.3, n.z * 0.8 + rnd(-0.4, 0.4)), s: 0.06, e: 0.5, T: rnd(0.6, 1.1), c: [0.42, 0.33, 0.22], a: 0.40, d: 2.6 }); g.cbt.dc.add(DT.chop, at, n, Math.min(0.30, size * 0.85 + 0.05), 1, q.k);
+    const H = q.T.H * q.t.s; for (let i = 0; i < 10; i++) P.add({ k: PT.chip, p: V(q.t.x + rnd(-1.6, 1.6), q.t.y + H * rnd(0.45, 0.8), q.t.z + rnd(-1.6, 1.6)), v: V(rnd(-0.4, 0.4), rnd(-0.6, 0), rnd(-0.4, 0.4)), s: rnd(0.025, 0.05), T: rnd(2.2, 4.4), g: 0.9, d: 1.2, vr: rnd(-4, 4), c: (LEAF[sp] || LEAF.chene).map(v => v * rnd(0.8, 1.5)), a: 1, low: true });
+    L.vx += dir.x * 0.20 / (0.5 + size * 3); L.vz += dir.z * 0.20 / (0.5 + size * 3); L.idle = 0; g.snd.chop(hp <= 0); g.cam.hit(0.34); g.cbt.noise = { x: p.x, z: p.z, r: 26, t: 1 }; if (hp <= 0) this.fell(L, dir); return hp <= 0;
+  }
+  // il tombe dans le sens du coup, en évitant le joueur et les murs proches
+  fell(L, dir) {
+    const g = this.g, H = L.T.H * L.t.s; let a = Math.atan2(dir.x, dir.z), best = a, bs = -1; const C = g.world.colliders; for (const o of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) { const x = Math.sin(a + o), z = Math.cos(a + o), f = C.sweep(L.t.x + x * (L.r + 0.4), L.t.y + 1.4, L.t.z + z * (L.r + 0.4), L.t.x + x * H * 0.8, L.t.y + 1.4, L.t.z + z * H * 0.8, 0.2) / (H * 0.8) - Math.abs(o) * 0.12; if (f > bs + 0.03) { bs = f; best = a + o; } } a = best; const M = g.map, d = V(Math.sin(a), 0, Math.cos(a)), sl = (M.height(L.t.x + d.x * H * 0.7, L.t.z + d.z * H * 0.7) - L.t.y) / (H * 0.7);
+    L.fall = { ax: V(d.z, 0, -d.x), d, a: 0.02, w: 0.05, end: Math.PI / 2 - Math.atan(clamp(sl, -0.6, 0.6)) - 0.03, t: 0, down: 0, up: 0, sc: 1, b: 0 }; (g.worldState.cut || (g.worldState.cut = {}))[L.k] = Math.round((g.day + g.hour / 24) * 100) / 100; this.hp.delete(L.k); g.cbt.dc.drop(L.k); this.stump(L.k, L.t, L.T); g.world.solid(L.c);
+  }
+  stump(k, t, T) { const W = this.g.world, s = clamp(T.trunkR * t.s * 1.05 / 0.31, 0.25, 1.6), a = t.x * 3.7 + t.z; W.types.souche.set('cut' + k, new Float32Array([t.x, t.y + 0.04, t.z, s, 0, Math.sin(a), 0, Math.cos(a)]), t.x, t.z); W.changed = true; }
+  update(dt) {
+    const g = this.g; for (const [k, L] of this.live) {
+      if (!L.fall) { const w = 5.2; L.vx += (-L.sx * w * w - L.vx * 2.2) * dt; L.vz += (-L.sz * w * w - L.vz * 2.2) * dt; L.sx += L.vx * dt; L.sz += L.vz * dt; L.idle += dt; this.pose(L); if (L.idle > 25 && Math.hypot(L.sx, L.sz) < 1e-3) { g.world.types['arbre' + L.t.id].remove(L.key); this.live.delete(k); this.hp.delete(k); g.cbt.dc.drop(k); g.world.showTree(L.c, L.t.n); } continue; }
+      const F = L.fall, H = L.T.H * L.t.s; F.t += dt; if (F.b < 3) { // bascule : une longue poutre qui pivote sur son pied
+        F.w += (1.5 * 9.81 / H * Math.sin(F.a) * 1.15 - F.w * 0.10) * dt; F.a += F.w * dt; if (F.a >= F.end) { F.a = F.end; const v = F.w * H; F.b++; F.w = v > 1.2 && F.b < 3 ? -F.w * 0.16 : 0; if (F.w === 0) F.b = 3; if (F.b === 1 || v > 2.5) this.land(L, v, F.b === 1); } if (F.b && F.w < 0) F.w += 0; }
+      else { F.down += dt; if (F.down > 0.9 && !F.out) { F.out = true; this.logs(L); } if (F.down > 1.1) { const u = smooth(1.1, 2.3, F.down); F.up = -u * 1.4; F.sc = 1 - 0.25 * u; if (u >= 1) { g.world.types['arbre' + L.t.id].remove(L.key); g.world.changed = true; this.live.delete(k); continue; } } } this.pose(L);
+    }
+    if ((this.check += dt) > 4) { this.check = 0; const C = g.worldState?.cut, now = g.day + g.hour / 24; for (const k in C || {}) if (now - C[k] > DAYS) { const [i, j] = k.split(',').map(Number), x = O + (i + 0.5) * 100, z = O + (j + 0.5) * 100; if (Math.hypot(x - g.p.x, z - g.p.z) < 200) continue; delete C[k]; g.world.types.souche.remove('cut' + k); g.world.reloadTrees(i, j); } }
+  }
+  land(L, v, first) {
+    const g = this.g, P = g.cbt.pt, F = L.fall, H = L.T.H * L.t.s, d = Math.hypot(L.t.x + F.d.x * H * 0.5 - g.p.x, L.t.z + F.d.z * H * 0.5 - g.p.z), M = g.map; g.snd.crash(d, first ? 1 : 0.35); g.cam.hit(clamp((first ? 0.9 : 0.3) - d / 40)); if (!first) return; g.cbt.noise = { x: L.t.x, z: L.t.z, r: 60, t: 1.5 };
+    for (let i = 0; i < 46; i++) { const q = rnd(0.15, 1), s = rnd(-1, 1) * (0.4 + q * 1.4), x = L.t.x + F.d.x * H * q + F.d.z * s, z = L.t.z + F.d.z * H * q - F.d.x * s, y = M.height(x, z) + 0.15; P.add({ k: PT.smoke, p: V(x, y, z), v: V(F.d.z * s * 0.8 + rnd(-0.6, 0.6), rnd(0.2, 1.0), -F.d.x * s * 0.8 + rnd(-0.6, 0.6)), s: rnd(0.3, 0.6), e: rnd(1.4, 2.6), T: rnd(1.2, 2.6), c: [0.34, 0.29, 0.22], a: 0.34, d: 1.8, g: -0.06, low: i > 20 }); }
+    const sp = SPECIES[Math.floor(L.t.id / 3)]; for (let i = 0; i < 90; i++) { const q = rnd(0.4, 1.05), s = rnd(-1.8, 1.8), x = L.t.x + F.d.x * H * q + F.d.z * s, z = L.t.z + F.d.z * H * q - F.d.x * s; P.add({ k: PT.chip, p: V(x, M.height(x, z) + rnd(0.2, 1.8), z), v: V(rnd(-2, 2), rnd(0.5, 3.2), rnd(-2, 2)), s: rnd(0.025, 0.06), T: rnd(1.4, 3.6), g: 2.6, d: 1.4, vr: rnd(-7, 7), c: (LEAF[sp] || LEAF.chene).map(v => v * rnd(0.7, 1.5)), a: 1, low: i > 40 }); }
+    { const x = g.p.x - L.t.x, z = g.p.z - L.t.z, al = x * F.d.x + z * F.d.z, pe = Math.abs(x * F.d.z - z * F.d.x); if (al > 0.8 && al < H * 0.75 && pe < L.r + 0.35 && v > 4) g.hit(30, 'tree'); } for (const T of g.cbt.targets) if (T.L) for (const a of [...T.L]) { const x = a.b.x - L.t.x, z = a.b.z - L.t.z, al = x * F.d.x + z * F.d.z, pe = Math.abs(x * F.d.z - z * F.d.x); if (a.st !== 'dead' && !a.pal && al > 0.8 && al < H * 0.8 && pe < L.r + a.K.r) T.damage(a, 200, V(0, -1, 0), 'body', V(a.b.x, a.b.y + 0.4, a.b.z), null, 2); }
+  }
+  // le tronc se débite : le bois et quelques Tags jaillissent le long du fût
+  logs(L) { const g = this.g, G = g.world.loot.ground, F = L.fall, H = L.T.H * L.t.s, M = g.map, n = clamp(Math.round(3 + L.r * 11 + H * 0.12), 4, 12), k = clamp(Math.round(n / 3), 2, 4); let left = n; for (let i = 0; i < k; i++) { const m = Math.round(left / (k - i)); left -= m; const q = 0.12 + 0.55 * (i + 0.5) / k, x = L.t.x + F.d.x * H * q, z = L.t.z + F.d.z * H * q, s = (i % 2 ? 1 : -1) * rnd(0.5, 0.9), X = x + F.d.z * s, Z = z - F.d.x * s, y = M.height(x, z); if (m > 0) G.add(X, M.height(X, Z), Z, ['bois', m], { from: [x, y + 0.35, z], h: rnd(0.35, 0.6), delay: i * 0.08 }).auto = true; } const T = 1 + Math.floor(Math.random() * 4); G.add(L.t.x + F.d.x * 1.2, M.height(L.t.x + F.d.x * 1.2, L.t.z + F.d.z * 1.2), L.t.z + F.d.z * 1.2, ['tags', T], { from: [L.t.x, L.t.y + 0.5, L.t.z], h: 0.5, delay: 0.2 }).auto = true; }
+  // partie chargée : les arbres coupés le restent
+  load(C) { const W = this.g.world; for (const L of this.live.values()) W.types['arbre' + L.t.id].remove(L.key); this.live.clear(); this.hp.clear(); for (const k of [...W.types.souche.chunks.keys()]) if (String(k).startsWith('cut')) W.types.souche.remove(k); W.cut = C || {}; for (const c of [...W.chunks.values()]) W.reloadTrees(c.i, c.j); for (const k in W.cut) { const [i, j, n] = k.split(',').map(Number), t = W.treesOf(i, j, true).col[n]; if (t) this.stump(k, t, W.trees[t.id]); else delete W.cut[k]; } }
+}

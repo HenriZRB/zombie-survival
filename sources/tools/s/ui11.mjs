@@ -1,0 +1,10 @@
+export default [
+  () => { const g = __rz; g.T.w = () => { while (g.world.stream(g.body.x, g.body.z, 50) > 0); }; for (const [k, n] of [['bois', 840], ['pierre', 560], ['brique', 880], ['metal', 390], ['verre', 64], ['tissu', 60], ['peau', 8], ['viande', 4], ['tags', 9000], ['bandage', 6], ['adrenaline', 2], ['trousse', 1], ['eau', 3], ['a762', 40], ['a12', 22]]) g.bag.add(k, n); g.bag.add('carabine', 1, { m: 5 }); g.T.step(30); const p = g.p; for (const [id, n, a] of [['pompe', 1, 0], ['trousse', 1, 0.6], ['conserve', 2, 1.2], ['revolver', 1, 1.8], ['serum', 1, 2.4], ['a9', 40, 3]]) { const r = 1.4; g.world.loot.ground.add(p.x + Math.cos(a) * r, g.world.colliders.ground(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, p.y + 0.3, 0.5), p.z + Math.sin(a) * r, [id, n]); } g.T.step(80); g.T.icons(); g.T.step(8); g.T.draw(3); return g.err || JSON.stringify(g.nearL.length); },
+  () => { const g = __rz; g.openBag(); g.T.icons(); g.bui.sel = 'g0'; g.bui.draw(); g.T.draw(2); return g.err || ''; },
+  () => { const g = __rz; g.closeBag(true); g.ui.show(true); g.openBag({ tab: 'craft' }); g.T.icons(); g.bui.draw(); g.T.draw(2); return g.err || ''; },
+  () => { const g = __rz; g.closeBag(); const H = g.homes; for (const id of ['cafe', 'h4', 'church', 'shop']) H.hh(H.byId.get(id)).s |= 1; g.openMap(true); g.mapv.pick(H.byId.get('cafe')); g.T.icons(); g.mapv.draw(); g.T.draw(2); return g.err || ''; },
+  () => { const g = __rz; g.closeMap(); g.startBuild(); g.T.step(20); g.T.icons(); g.T.draw(3); return g.err || ''; },
+  () => { const g = __rz; g.endBuild(true); g.hud.gain('metal', 40, g.icons); g.hud.gain('tags', 18, g.icons); g.hud.toast('You need 2 Glass. Look in crates and trunks.', '#D4714A'); g.hud.zone('Hollow Creek', 'New area, +8 Tags'); g.quickHeal(); g.T.step(12); g.T.draw(2); return g.err || ''; },
+  () => { const g = __rz; g.openMenu(); g.T.draw(2); return g.err || ''; },
+  () => { const g = __rz; g.resume(); g.openMap(false); g.mapv.k = 0.35; g.mapv.draw(); return g.err || ''; },
+];

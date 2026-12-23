@@ -1,0 +1,3 @@
+import { start, shot } from './game.mjs';
+const { b, p } = await start(); console.log('état', await p.evaluate(() => { const g = window.__rz; for (let i = 0; i < 20; i++) g.update(1 / 60); return { s: g.state, x: g.body.x, y: g.body.y, z: g.body.z, tris: g.pipe.r.info.render.triangles, calls: g.pipe.r.info.render.calls, geo: g.pipe.r.info.memory }; })); await shot(p, 'j0');
+await p.evaluate(() => { const g = window.__rz; g.openMenu(); g.update; }); await shot(p, 'j1'); await p.evaluate(() => { window.__rz.ui.on.test(); for (let i = 0; i < 16; i++) window.__rz.update(1 / 60); }); await shot(p, 'j2'); await p.evaluate(() => { const g = window.__rz; g.openMenu(); g.openGallery(); for (let i = 0; i < 4; i++) g.update(1 / 60); }); await shot(p, 'j3'); await b.close();

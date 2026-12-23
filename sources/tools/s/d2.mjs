@@ -1,0 +1,9 @@
+// tourelle laser seule face à des marcheurs, de nuit
+const H = `window.__h || (window.__h = 1, (() => { const g = __rz; g.T.w = () => { while (g.world.stream(g.body.x, g.body.z, 50) > 0); }; g.T.town = async (x, z) => { const T = g.world.town, t0 = performance.now(); g.body.place(x, z); g.T.w(); while (!T.settled(g.body, 120) && performance.now() - t0 < 60000) { T.stream(g.body); await new Promise(r => setTimeout(r, 2)); } }; })())`;
+const st = `' | rayons ' + g.guard.nb + ' ' + g.horde.L.map(a => a.st + ' ' + a.d.toFixed(1) + ' pv' + a.hp.toFixed(0)).join(', ') + ' ' + (g.err || '')`;
+export default [
+  new Function(H + `; const g = __rz, h = g.horde; return (async () => { const T = g.world.town.towns.find(t => t.T.id === 'saint-aubin').T; await g.T.town(T.x + 2, T.z + 6); g.hour = 22.4; g.hourSet = 2; g.fauna.max = 0; for (const l of new Set(h.looks(g.p.x, g.p.z))) h.lods(l); while (h.wait.size) await new Promise(r => setTimeout(r, 30)); h.clear(); h.cap = 0; g.cam.yaw = 0; g.cam.pitch = 0.2; g.cam.first = true; const S = g.sites, x = g.p.x + 2.2, z = g.p.z - 2; S.add({ id: 'd_laser', x, y: g.world.colliders.ground(x, z, g.p.y + 0.6, 0.6, 0), z, a: Math.PI }); g.T.step(40); const L = h.looks(g.p.x, g.p.z); for (let i = 0; i < 5; i++) { const X = g.p.x - 3 + i * 1.6, Z = g.p.z - 14 - i, a = h.make(i === 3 ? 'costaud' : 'marcheur', L[i % L.length], X, g.world.colliders.ground(X, Z, g.p.y + 1, 1, 0), Z, { yaw: 0 }); if (a) { a.test = true; a.st = 'chase'; a.t = 60; } } let n = 0; while (!g.guard.nb && n++ < 400) g.T.step(1); g.T.step(10); g.T.icons(); g.T.draw(2); return 'tir après ' + n + ${st}; })();`),
+  new Function(`const g = __rz; g.T.step(14); g.T.draw(2); return ${st};`),
+  new Function(`const g = __rz; g.T.step(120); g.T.draw(2); return ${st};`),
+  new Function(`const g = __rz; g.T.step(200); g.T.draw(2); return ${st};`),
+];

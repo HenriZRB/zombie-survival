@@ -1,0 +1,9 @@
+// le chien du joueur contre les morts ; bêtes saines qui s'écartent
+const H = `window.__h || (window.__h = 1, (() => { const g = __rz; g.T.w = () => { while (g.world.stream(g.body.x, g.body.z, 50) > 0); }; g.T.town = async (x, z) => { const T = g.world.town, t0 = performance.now(); g.body.place(x, z); g.T.w(); while (!T.settled(g.body, 120) && performance.now() - t0 < 60000) { T.stream(g.body); await new Promise(r => setTimeout(r, 2)); } }; })())`;
+const st = `' h ' + g.hour.toFixed(2) + ' chien ' + g.fauna.L.filter(a => a.pal).map(a => a.st + ' d' + a.d.toFixed(1) + ' atk ' + a.atk.toFixed(2) + ' cible ' + (a.foe?.look || a.foe?.kind || '-')) + ' | ' + g.horde.L.map(a => a.st + ' ' + a.d.toFixed(1) + ' pv' + a.hp.toFixed(0) + (a.crawl ? ' rampe' : '')).join(', ') + ' pv ' + g.life.hp.toFixed(0) + (g.err || '')`;
+export default [
+  new Function(H + `; const g = __rz, h = g.horde; return (async () => { const T = g.world.town.towns.find(t => t.T.id === 'saint-aubin').T; await g.T.town(T.x + 8, T.z + 20); g.hour = 23.4; g.hourSet = 2; g.fauna.max = 0; for (const a of [...g.fauna.L]) g.fauna.drop(a); for (const l of new Set(h.looks(g.p.x, g.p.z))) h.lods(l); while (h.wait.size) await new Promise(r => setTimeout(r, 30)); h.clear(); h.cap = 0; const d = g.fauna.make('chien', g.p.x + 1.5, g.p.z, {}); g.fauna.adopt(d, 'Rex'); g.T.step(60); const L = h.looks(g.p.x, g.p.z), y0 = g.cam.yaw = 0; for (let i = 0; i < 3; i++) { const x = g.p.x - 2 + i * 2, z = g.p.z - 9 - i, a = h.make('marcheur', L[i], x, g.world.colliders.ground(x, z, g.p.y + 1, 1, 0), z, {}); a.test = true; a.st = 'chase'; a.t = 60; } g.cam.first = true; g.cam.pitch = 0.3; g.T.icons(); g.T.step(150); g.T.draw(2); return ${st}; })();`),
+  new Function(`const g = __rz; g.T.step(120); g.T.draw(2); return ${st};`),
+  new Function(`const g = __rz; g.T.step(420); g.T.draw(2); return ${st};`),
+  new Function(`const g = __rz; g.T.step(900); g.T.draw(2); return ${st};`),
+];

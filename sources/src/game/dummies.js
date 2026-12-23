@@ -1,0 +1,21 @@
+// Cibles d'entraînement en bois : elles encaissent, basculent et se relèvent.
+import * as THREE from 'three';
+import { Kit } from '../models/kit.js';
+import { clamp } from '../world/noise.js';
+
+const SIL = [[-0.24, 0.72], [0.24, 0.72], [0.25, 1.05], [0.29, 1.30], [0.26, 1.42], [0.10, 1.47], [0.075, 1.52], [0.115, 1.60], [0.105, 1.71], [0.055, 1.775], [-0.055, 1.775], [-0.105, 1.71], [-0.115, 1.60], [-0.075, 1.52], [-0.10, 1.47], [-0.26, 1.42], [-0.29, 1.30], [-0.25, 1.05]];
+export function buildTarget(D) {
+  return [0, 1].map(l => { const k = new Kit(l || !D ? 1 : 0); k.mat('planches', { wear: 0.7 }); k.box(0, 0.40, -0.035, 0.09, 0.80, 0.05, { bevel: 0.006 }); k.box(0, 0.04, 0.10, 0.10, 0.08, 0.62, { bevel: 0.006 }); k.box(0, 0.04, -0.035, 0.56, 0.08, 0.10, { bevel: 0.006 }); k.at(0, 0.24, 0.13, 0, -0.72); k.box(0, 0, 0, 0.05, 0.52, 0.03, { bevel: 0.004 }); k.pop(); k.mat('bois_peint', { tint: [0.72, 0.68, 0.58], wear: 0.8 }); k.at(0, 0, -0.075); k.extrude(SIL, 0.026); k.pop(); const ring = (y, r0, r1, z, t) => { k.mat('bois_peint', { tint: t, wear: 0.2 }); k.at(0, y, z).push(new THREE.Matrix4().makeRotationX(-Math.PI / 2)); k.lathe([[r1, 0], [r0, 0.0001]], l ? 14 : 28); k.pop().pop(); }; for (const [r0, r1, t] of [[0, 0.045, [0.55, 0.16, 0.12]], [0.085, 0.10, [0.18, 0.18, 0.17]], [0.145, 0.16, [0.18, 0.18, 0.17]]]) ring(1.16, r0, r1, -0.0895, t); ring(1.655, 0.035, 0.05, -0.0895, [0.55, 0.16, 0.12]); return k.geometry(); });
+}
+const Q = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+export class Dummies {
+  constructor(g) { this.g = g; this.L = []; g.world.addProp('cible', { name: 'Practice Target', cat: 'Town', lods: buildTarget(g.q.detail), R: 1, H: 1.8, ends: g.q.detail ? [30, 260] : [18, 170], caps: [16, 24], dirt: 0.4 }); }
+  // face au joueur, à plusieurs distances
+  spawn(p, yaw) { this.clear(); const W = this.g.world, fx = -Math.sin(yaw), fz = -Math.cos(yaw); [[5, -1.6], [8, 1.8], [13, -2.6], [20, 2.4], [32, -1], [55, 3]].forEach(([d, s], i) => { const x = p.x + fx * d - fz * s, z = p.z + fz * d + fx * s; this.L.push({ x, z, y: W.colliders.ground(x, z, p.y + 1.5, 0.5, 0), yaw: Math.atan2(p.x - x, p.z - z) + Math.PI, a: 0, va: 0, hp: 200, down: 0, i }); }); for (const t of this.L) this.show(t); }
+  clear() { for (const t of this.L) this.g.world.types.cible.remove('t' + t.i); this.L = []; this.g.world.changed = true; }
+  show(t) { Q.setFromAxisAngle(UP, t.yaw).multiply(Q1.setFromAxisAngle(X, t.a)); this.g.world.types.cible.set('t' + t.i, new Float32Array([t.x, t.y, t.z, 1, Q.x, Q.y, Q.z, Q.w]), t.x, t.z); this.g.world.changed = true; }
+  cast(o, d, max) { let best = null; for (const t of this.L) { if (t.down > 0) continue; const nx = Math.sin(t.yaw), nz = Math.cos(t.yaw), den = d.x * nx + d.z * nz; if (Math.abs(den) < 1e-4) continue; const u = ((t.x - o.x) * nx + (t.z - o.z) * nz) / den; if (u <= 0 || u > (best?.t ?? max)) continue; const X2 = o.x + d.x * u - t.x, Z2 = o.z + d.z * u - t.z, x = X2 * nz - Z2 * nx, y = o.y + d.y * u - t.y; const w = y > 1.52 ? 0.115 : y > 0.72 ? 0.27 : y > 0 ? 0.05 : -1; if (Math.abs(x) < w && y < 1.78) best = { t: u, n: new THREE.Vector3(-Math.sign(den) * nx, 0, -Math.sign(den) * nz), kind: 'target', part: y > 1.52 ? 'head' : y > 0.72 ? 'body' : 'legs', obj: t }; } return best; }
+  damage(t, n, dir, part) { const crit = part === 'head', q = n * (crit ? 4 : part === 'legs' ? 0.6 : 1), s = Math.sign(dir.x * Math.sin(t.yaw) + dir.z * Math.cos(t.yaw)) || 1; t.va += s * clamp(q / 26, 0.5, 6); t.hp -= q; if (t.hp <= 0) { t.down = 2.6; t.hp = 200; t.s = s; } return { crit }; }
+  blast(p, R, n) { for (const t of this.L) { const d = Math.hypot(t.x - p.x, t.z - p.z, t.y + 1 - p.y); if (d < R * 1.3) this.damage(t, n * (1 - d / (R * 1.4)), new THREE.Vector3(t.x - p.x, 0, t.z - p.z).normalize(), 'body'); } }
+  update(dt) { for (const t of this.L) { if (t.down > 0) { t.down -= dt; const w = t.s * 1.5; if (Math.abs(t.a - w) > 0.004) { t.a += (w - t.a) * (1 - Math.exp(-9 * dt)); this.show(t); } t.va = 0; continue; } if (Math.abs(t.a) < 1e-3 && Math.abs(t.va) < 1e-2) { if (t.a) { t.a = t.va = 0; this.show(t); } continue; } t.va += (-t.a * 90 - t.va * 6.5) * dt; t.a += t.va * dt; this.show(t); } }
+}

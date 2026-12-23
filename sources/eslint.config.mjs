@@ -1,0 +1,1 @@
+export default [{ files: ['**/*.js'], languageOptions: { ecmaVersion: 2023, sourceType: 'module' }, rules: { 'no-use-before-define': ['error', { functions: false, classes: false, variables: true }], 'no-undef': 'off', 'no-const-assign': 'error', 'no-dupe-keys': 'error', 'no-self-assign': 'error', 'no-redeclare': 'error', 'no-unreachable': 'error', 'use-isnan': 'error' } }];

@@ -1,0 +1,5 @@
+import { open } from './browser.mjs';
+const { b, p } = await open(process.cwd() + '/dist/dev.html', { hash: '#tel' });
+const r = await p.evaluate(() => { const { P, T, map } = window.__rz; window.__rz.view(-1180, 3, 1150, 60, -0.03, 8); const a = T.nodes.array; const gl = P.r.getContext(); const prog = P.r.properties.get(T.mat).currentProgram; const pr = prog.program; const at = []; for (let i = 0; i < gl.getProgramParameter(pr, gl.ACTIVE_ATTRIBUTES); i++) { const x = gl.getActiveAttrib(pr, i); at.push(x.name + ':' + gl.getAttribLocation(pr, x.name)); } return { n: Array.from(a.slice(0, 12)), vp: P.vp.elements, uvp: Array.from(gl.getUniform(pr, gl.getUniformLocation(pr, 'uVP'))), hp: Array.from(gl.getUniform(pr, gl.getUniformLocation(pr, 'uHP'))), at, err: gl.getError(), h: map.height(-1180, 1150), G: gl.getUniform(pr, gl.getUniformLocation(pr, 'uG')), mr: Array.from(gl.getUniform(pr, gl.getUniformLocation(pr, 'uMr[1]'))), uh: gl.getUniform(pr, gl.getUniformLocation(pr, 'uH')) }; });
+console.log(JSON.stringify(r));
+await b.close();

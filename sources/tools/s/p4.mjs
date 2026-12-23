@@ -1,0 +1,1 @@
+export default [ () => { const g = __rz; g.T.step(30); g.T.draw(2); g.openMenu(); return document.querySelector('.ti').textContent; }, () => { const g = __rz; g.resume(); g.T.step(10); g.toggleBag(); } ];

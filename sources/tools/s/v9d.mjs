@@ -1,0 +1,11 @@
+const look = `(a => { const g = __rz; g.cam.yaw = Math.atan2(g.p.x - a.b.x, g.p.z - a.b.z) + 0.22; g.cam.pitch = 0.10; })`;
+export default [
+  `(() => { const g = __rz, F = g.fauna; g.hour = 9.5; let n = 0, a = null; while (n++ < 6000 && !(a = F.L.find(q => q.kind === 'chien' && !q.sick && q.st === 'curious' && q.d < 4.2))) g.T.step(1); window.A = a; if (a) ${look}(a); g.T.step(6); if (a) ${look}(a); g.T.draw(3); return [n / 60, a?.d, a?.mood, F.L.map(q => q.kind + ':' + q.st + ':' + q.d.toFixed(0)).join(' ')]; })()`,
+  `(() => { const g = __rz, a = A; if (!a) return; a.mood = 0.1; a.t = 30; for (let i = 0; i < 260; i++) { g.T.step(1); } ${look}(a); g.T.step(3); g.T.draw(2); return [a.st, a.d, g.act0?.act]; })()`,
+  `(() => { const g = __rz, a = A; g.bag.add('viande', 2); g.cam.yaw -= 0.22; g.T.step(8); const s = g.act0?.act; g.act(); g.T.step(45); g.cam.yaw += 0.9; g.T.draw(2); return [s, g.work?.k]; })()`,
+  `(() => { const g = __rz, a = A; g.T.step(80); g.T.joy(0, 1); g.T.step(150); g.T.draw(2); g.T.joy(0, 0); return [g.fauna.pal?.name, g.fauna.pal?.d]; })()`,
+  `(() => { const g = __rz, F = g.fauna; g.T.step(40); F.pw = 0; let n = 0; while (n++ < 60 && !F.L.some(q => q.sick && q.st !== 'dead')) { F.pw = 0; g.T.step(1); } const s = F.L.filter(q => q.sick && q.st !== 'dead'); while (n++ < 2400 && !s.some(q => q.d < 9 && q.st === 'hunt')) g.T.step(1); const q = s.sort((x, y) => x.d - y.d)[0]; if (q) ${look}(q); g.T.step(2); g.T.draw(2); window.S = q; return [s.map(q => q.kind + ':' + q.st + ':' + q.d.toFixed(1)), F.pal?.d]; })()`,
+  `(() => { const g = __rz, F = g.fauna, q = S; let n = 0; while (n++ < 400 && !(q.atk > 0 && q.atk < 0.2)) g.T.step(1); ${look}(q); g.T.draw(2); return [q.st, q.d, g.life.hp, F.pal && F.pal.foe ? 'défend' : '']; })()`,
+  `(() => { const g = __rz, q = S; g.cbt.select(0); for (let i = 0; i < 80 && q.st !== 'dead'; i++) { g.cam.yaw = Math.atan2(g.p.x - q.b.x, g.p.z - q.b.z); g.cam.pitch = 0.16; g.input.fire = i > 24; g.T.step(1); } g.input.fire = false; g.T.draw(1); return [q.st, q.hp, g.bag.tags]; })()`,
+  `(() => { const g = __rz, q = S; g.T.step(120); ${look}(q); g.cam.pitch = 0.3; g.T.draw(2); return [q.st, g.bag.tags, g.err || 'ok']; })()`,
+];

@@ -1,0 +1,4 @@
+// galerie par ses vrais boutons : catégorie The Dead
+const P = `const P = t => { const b = [...document.querySelectorAll('.gal .puce')].find(x => x.textContent === t); if (!b) throw new Error('bouton ' + t); b.click(); };`;
+const s = (body, n) => new Function(`const g = __rz; ${P} return (async () => { ${body} let k = 0; while (!g.gal.body2 && k++ < 400) { g.gal.tick(0.016); await new Promise(r => setTimeout(r, 25)); } for (let i = 0; i < ${n}; i++) g.gal.tick(1 / 60); g.T.draw(2); return document.querySelector('.gal p').textContent + ' ' + [...document.querySelectorAll('.gal .an .puce')].map(x => x.textContent).join('/') + ' ' + (g.err || ''); })();`);
+export default [s(`g.openMenu(); g.openGallery(); P('The Dead');`, 60), s(`P('Office worker'); P('Run');`, 50), s(`P('Head shot');`, 150), s(`P('Soldier'); P('Crawl');`, 90), s(`P('Medic'); g.gal.zoom = 2.6; g.gal.yaw = 0.3;`, 40), s(`P('Belly shot'); g.gal.zoom = 1;`, 260)];

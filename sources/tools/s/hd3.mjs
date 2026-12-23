@@ -1,0 +1,1 @@
+export default [`(()=>{const g=__rz;g.T.step(5);for(let i=0;i<3;i++)g.update(1/60);return g.pipe.w+'x'+g.pipe.h+' '+g.body.x+' '+g.body.z})()`,`(()=>{const g=__rz;for(let i=0;i<40;i++)g.update(1e-4)})()`];

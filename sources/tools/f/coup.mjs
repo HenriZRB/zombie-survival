@@ -1,0 +1,3 @@
+const S = `const g = __rz; g.fauna.max = 0; g.input.mode('tel'); window.PAD = window.PAD || { x: 0, y: 0, run: false }; if (!window.__pp) { window.__pp = g.input.poll.bind(g.input); g.input.poll = () => Object.assign(__pp(), { x: PAD.x, y: PAD.y, run: PAD.run, aim: !!PAD.aim, fire: false }); }`;
+export const init = new Function(S + `; g.body.place(-958, 905); g.cam.yaw = 0; g.body.yaw = Math.PI; g.cam.first = true; g.actor.anim.first = true; g.sim(20); PAD.y = 0.0; g.sim(60); return [g.body.speed, g.err];`);
+export const step = new Function('i', S + `; if (i === 1) { const y = g.body.yaw; g.hit(9, 'bite', { x: g.body.x + Math.cos(y) * 1.2 - Math.sin(y) * 0.6, z: g.body.z - Math.sin(y) * 1.2 - Math.cos(y) * 0.6 }); }`);

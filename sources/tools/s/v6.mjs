@@ -1,0 +1,5 @@
+const V = (id, x, z, yaw, y = 0, pitch = 0.08) => `dans(${JSON.stringify(id)},${x},${z},${yaw},${y},${pitch})`;
+export default [
+  `(() => { const g = __rz; window.dans = (id, x, z, yaw, y, pitch) => { const B = g.world.town.L.find(b => b.b && b.b.id === id), X = B.X + x * B.c + z * B.s, Z = B.Z - x * B.s + z * B.c; g.body.place(X, Z, B.Y + y + 0.02); g.body.yaw = yaw + B.b.yaw; g.cam.yaw = g.body.yaw + Math.PI; g.cam.pitch = pitch; g.cam.first = true; g.actor.anim.first = true; for (let i = 0; i < 40; i++) g.world.stream(g.body.x, g.body.z, 40); g.T.step(45); g.T.draw(12); }; window.vue = (x, z, yaw, pitch) => { g.body.place(-950 + x, 950 + z); g.body.yaw = yaw + Math.PI; g.cam.yaw = yaw; g.cam.pitch = pitch ?? 0.06; g.cam.first = true; g.actor.anim.first = true; for (let i = 0; i < 40; i++) g.world.stream(g.body.x, g.body.z, 40); g.T.step(20); g.T.draw(6); }; g.T.step(80); g.T.draw(8); })()`,
+  `vue(19, 8.5, -1.25)`, V('cafe', -2.2, 2.2, 2.1), V('church', 0, 5.6, 3.14), V('h1', -0.4, 2.4, -2.2), `vue(-9.5, -66, 0.1)`,
+];

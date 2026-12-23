@@ -1,0 +1,3 @@
+export default [
+  () => { const g = __rz, o = {}; for (const [k, s] of [['tags b', '.tags b'], ['life span', '.life span'], ['amo b', '.amo b'], ['act b', '.act b'], ['act small', '.act small'], ['mini b', '.mini b'], ['mini i', '.mini i'], ['sl b', '.sl b'], ['name', '.name'], ['zn b', '.zn b'], ['zn span', '.zn span'], ['spd b', '.spd b'], ['card span', '.all b']]) { const e = document.querySelector('.hud ' + s); if (!e) { o[k] = null; continue; } const c = getComputedStyle(e); o[k] = c.fontWeight + ' ' + c.fontSize + ' ' + c.lineHeight; } o.u = getComputedStyle(document.getElementById('jeu')).getPropertyValue('--u'); return o; },
+];

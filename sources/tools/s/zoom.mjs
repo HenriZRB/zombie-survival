@@ -1,0 +1,3 @@
+const P=`g.body.place(-931,958.5);g.cam.yaw=-1.25;g.body.yaw=-1.25+Math.PI;g.cam.pitch=0.05;g.hour=9.5;g.cam.first=true;g.world.dirty=true;while(g.world.stream(g.body.x,g.body.z,50)>0);`;
+const S=(v,sel,I,n=70,x='')=>`(()=>{const g=__rz;${P}g.cam.view=${v};g.cam.want=g.cam.zd;${sel===null?'':`if(g.bag.cur!==${sel}){g.bag.cur=${sel};g.bag.ver++;g.cbt.sync();}`}g.__I=${I};if(!g.__p){g.__p=g.input.poll.bind(g.input);g.input.poll=()=>Object.assign(g.__p(),g.__I);}${x};g.T.step(${n});g.T.draw(10);return [g.cam.fp,g.cam.fv.toFixed(2),g.cam.dist.toFixed(2),g.err||''].join(' ')})()`;
+export default [S(1.4,0,'{}'),S(9,0,'{}'),S(16,0,'{x:0,y:1,run:true}'),S(0,0,'{}'),S(0,0,'{aim:true}',90),S(0,1,'{}'),S(0,1,'{aim:true}',90),S(0,0,'{x:0,y:1,run:true}',50)];

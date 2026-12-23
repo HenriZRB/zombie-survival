@@ -1,0 +1,2 @@
+const V=(x,z,y,p=0.05)=>`(()=>{const g=__rz;g.hour=${process.env.HR||9.5};g.body.place(-950+${x},950+${z});g.cam.yaw=${y};g.cam.pitch=${p};g.body.yaw=${y}+Math.PI;g.cam.first=true;g.world.dirty=true;while(g.world.stream(g.body.x,g.body.z,50)>0);g.T.step(20);g.T.draw(+${process.env.N||12});const i=g.pipe.r.info;return [g.qname,'tris '+i.render.triangles,'appels '+i.render.calls,'k '+(g.world.lodK||1).toFixed(2),g.pipe.w+'x'+g.pipe.h,'tex '+i.memory.textures,g.err||''].join(' ')})()`;
+export default [V(-3.6,15.4,1.0),V(19,8.5,-1.25),V(48,14,.7),V(160,60,-2.4)];

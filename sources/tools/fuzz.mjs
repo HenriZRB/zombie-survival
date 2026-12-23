@@ -1,0 +1,6 @@
+// joue tout seul très longtemps (sans image) et cherche le premier nombre invalide : arrêt prolongé, tir, visée, recharge, sac, soins, coffres, durée d'image irrégulière
+import { open } from './browser.mjs'; import fs from 'fs';
+const file = process.argv[2] || 'dist/index.html', N = +(process.env.N || 60), seed = +(process.env.SEED || 7); const { b, p } = await open(file.startsWith('/') ? file : process.cwd() + '/' + file, { width: 852, height: 393, touch: true, hash: '#banc', dsf: 1, wait: null, quiet: true }); await p.waitForFunction('window.__rz && window.__rz.ready', null, { timeout: 600000 });
+await p.evaluate(s => { (0, eval)(s); }, fs.readFileSync('/home/claude/wk/nan.js', 'utf8'));
+await p.evaluate(fs.readFileSync(process.cwd() + '/tools/fuzz_in.js', 'utf8') + `;window.__seed=${seed};`);
+for (let n = 0; n < N; n++) { const r = await p.evaluate(() => __play(2000)); if (r.trim()) console.log(n, r); if (n % 10 === 9) console.log(((n + 1) * 2000).toLocaleString("fr-FR"), "images"); if (r.includes('image')) break; } console.log('fin', await p.evaluate(() => `${__fr} images, ${__cnt} invalides, actions ` + JSON.stringify(__act) + ' fautes ' + (__rz.faults || 0) + ' ' + (__rz.err || ''))); await b.close();
