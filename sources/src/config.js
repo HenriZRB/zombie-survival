@@ -1,7 +1,7 @@
 // Toutes les valeurs réglables du jeu.
 
 export const VERSION = 3;            // version du format de sauvegarde
-export const BUILD = 17;             // numéro affiché dans la pause, augmenté à chaque mise en ligne
+export const BUILD = 18;             // numéro affiché dans la pause, augmenté à chaque mise en ligne
 
 export const PALETTE = {
   vert1: '#5F6B4A', vert2: '#7A8258', ocre1: '#B08D57', ocre2: '#8C6A3F', beton1: '#8E8C84', beton2: '#5E5E5A',

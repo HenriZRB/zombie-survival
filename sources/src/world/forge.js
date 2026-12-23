@@ -3,10 +3,9 @@
 import * as THREE from 'three';
 import { buildHouse } from '../models/buildings.js';
 import { buildDecor, buildBig } from '../models/decor.js';
-import { buildZombie } from '../models/zombie.js';
 
 export const gridAt = g => (x, z) => { const u = Math.min(g.n - 1.001, Math.max(0, (x - g.x) / g.s)), v = Math.min(g.n - 1.001, Math.max(0, (z - g.z) / g.s)), i = u | 0, j = v | 0, a = u - i, c = v - j, q = j * g.n + i, A = g.a; return (A[q] * (1 - a) + A[q + 1] * a) * (1 - c) + (A[q + g.n] * (1 - a) + A[q + g.n + 1] * a) * c; };
-const JOBS = { house: a => buildHouse(...a), decor: a => buildDecor(...a), dead: ([look, D]) => ({ lods: (D ? [[1, 0], [0, 0], [1, 1]] : [[0, 0], [1, 1]]).map(([d, l]) => buildZombie(look, d, l)) }), big: a => { const [id, i, D, grid] = a, h = gridAt(grid); return buildBig(id, i, D, false, h); } };
+const JOBS = { house: a => buildHouse(...a), decor: a => buildDecor(...a), big: a => { const [id, i, D, grid] = a, h = gridAt(grid); return buildBig(id, i, D, false, h); } };
 // géométries <-> tableaux transférables ; le reste (pièces, murs, collisions) passe tel quel
 const pack = (g, tr) => { if (!g?.isBufferGeometry) return g; g.computeBoundingSphere(); const c = g.boundingSphere, o = { $g: 1, s: [c.center.x, c.center.y, c.center.z, c.radius], a: {}, i: g.index ? g.index.array : null, u: g.userData }; if (o.i) tr.push(o.i.buffer); for (const k in g.attributes) { const q = g.attributes[k]; o.a[k] = [q.array, q.itemSize, q.normalized]; tr.push(q.array.buffer); } return o; };
 const open = o => { if (!o?.$g) return o; const g = new THREE.BufferGeometry(); for (const k in o.a) g.setAttribute(k, new THREE.BufferAttribute(...o.a[k])); if (o.i) g.setIndex(new THREE.BufferAttribute(o.i, 1)); g.userData = o.u || {}; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(o.s[0], o.s[1], o.s[2]), o.s[3]); return g; };

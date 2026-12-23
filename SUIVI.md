@@ -1,6 +1,6 @@
 # Suivi du RPG zombie
 
-Dernière mise à jour : 23 décembre 2026, version 17.
+Dernière mise à jour : 23 décembre 2026, version 18.
 
 - Jeu en ligne : https://henrizrb.github.io/zombie-survival/
 - Dépôt : HenriZRB/zombie-survival. `index.html` est le jeu complet, `sources/` contient le code et ce fichier.
@@ -52,6 +52,19 @@ Dernière mise à jour : 23 décembre 2026, version 17.
 | 15 | Défenses à poser, largage, faim, zombies dans la galerie |
 | 16 | Nuits de lune rouge, sons équilibrés, peinture des étages ajoutés corrigée |
 | 17 | Poids des armes, balles et sang refaits, gestes de soin, viande lancée au chien, portière et moteur physique Rapier, coffres à casser, cuivre |
+| 18 | Zombies refaits sur de vrais corps humains (13 corps, vraies démarches enregistrées), chutes physiques dans Rapier, membres arrachés, sang simulé, apparition à plus de 62 m, enchaînement au couteau |
+
+## Ressources libres utilisées
+
+| Ressource | Usage | Licence |
+|---|---|---|
+| three.js r170 | Rendu 3D | MIT |
+| Rapier 0.19.3 | Voiture, corps qui tombent | Apache 2.0 |
+| MakeHuman | Corps, visages, peaux, cheveux, habits | CC0 |
+| CMU Motion Capture Database | Démarches des zombies | Usage libre, citation demandée |
+| Universal Animation Library 1 et 2 (Quaternius) | Attaques, attente, se relever, course | CC0 |
+
+Les outils qui préparent ces fichiers sont dans `sources/tools/human/`.
 
 ## Décisions prises
 

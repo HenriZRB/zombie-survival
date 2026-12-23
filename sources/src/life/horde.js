@@ -1,43 +1,48 @@
 // La meute : qui apparaît, où et quand (la nuit seulement, hors de la vue), ce que chacun voit et entend, comment il se déplace, attaque et tombe.
 import * as THREE from 'three';
-import { Dead } from './dead.js';
+import { Dead, Limb } from './dead.js';
 import { Flow } from '../world/flow.js';
-import { TYPES, BY_TOWN, WILD, DANGER, OUT, SKIN, HAIR, CLOTH, SAME } from '../data/undead.js';
+import { MK } from './moves.js';
+import { dollsOf } from './dolls.js';
+import { loadEngine } from '../game/engine.js';
+import { body, skin } from '../render/assets.js';
+import { TYPES, BY_TOWN, WILD, DANGER, OUT, DX, TINT, BRUTES, RUNNERS } from '../data/undead.js';
 import { planAt } from '../data/towns.js';
+import { BI } from '../models/character.js';
 import { clamp, lerp, smooth } from '../world/noise.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a = 0, b = 1) => a + (b - a) * Math.random(), pick = L => L[Math.floor(Math.random() * L.length)], wrap = x => Math.atan2(Math.sin(x), Math.cos(x)), lin = (c, k = 1) => c.map(v => v * v * k);
-const REACH = 1.15, HOLD = 0.92;
+const REACH = 1.15, HOLD = 0.92, FAR0 = 62; // distance minimale d'apparition, en mètres
 export const isNight = h => h >= 21 || h < 6;
 export class Horde {
   constructor(g) {
-    this.g = g; this.L = []; this.pool = []; this.geo = new Map(); this.wait = new Set(); this.t = 0; this.spT = 2; this.heard = null; this.flow = new Flow(g.world); this.hot = 0; this.way = { x: 0, y: 0, z: 0, n: 0 }; const q = g.q; this.cap = q.dead || (q.lite ? 16 : q.detail ? 22 : 12); this.bodies = q.lite || !q.detail ? 12 : 26; this.slow = 1; this.kills = 0; this.force = 0;
+    this.g = g; this.L = []; this.limbs = []; this.pool = []; this.geo = new Map(); this.wait = new Set(); this.t = 0; this.spT = 2; this.heard = null; this.flow = new Flow(g.world); this.dolls = dollsOf(g.world.colliders); this.hot = 0; this.way = { x: 0, y: 0, z: 0, n: 0 }; const q = g.q; this.cap = q.dead || (q.lite ? 16 : q.detail ? 22 : 12); this.bodies = q.lite || !q.detail ? 12 : 26; this.slow = 1; this.kills = 0; this.force = 0;
   }
   get alive() { let n = 0; for (const a of this.L) if (a.st !== 'dead') n++; return n; }
-  // ---------------------------------------------------------------- modèles : fabriqués dans le fil à part, à la première demande
-  lods(look) { const e = this.geo.get(look); if (e) return e; if (!this.wait.has(look)) { this.wait.add(look); const T = this.g.world.town; if (!T.forge) T.start?.(); T.forge.ask('dead', [look, this.g.q.detail ? 1 : 0]).then(r => { const l = r.lods; for (const g of l) g.boundingSphere = g.boundingSphere || new THREE.Sphere(V(0, 0.9, 0), 1.5); this.geo.set(look, l); this.wait.delete(look); }, e2 => { this.err = String(e2); }); } return null; }
-  // habille un corps : taille, peau, cheveux, vêtements tirés au sort
-  dress(b, look, kind, lods) {
-    const K = TYPES[kind], C = CLOTH[look], tp = pick(C[0]), i = C[0].indexOf(tp), bt = SAME.has(look) ? C[1][i % C[1].length] : pick(C[1]), f = () => rnd(0.86, 1.10), sk = lin(pick(SKIN), rnd(0.80, 1.06)), pal = [sk, lin(pick(HAIR), f()), lin(tp, f()), lin(bt, f()), lin(pick(C[2]), f()), lin(look === 'citadin' ? C[3][C[1].indexOf(bt) % C[3].length] : pick(C[3]), f())];
-    b.reset({ lods, S: rnd(...K.S), pal, pat: [Math.random() * 37, rnd(0.1, 1), rnd(-0.6, 1), rnd(0.1, 1)] }); return b;
+  // ---------------------------------------------------------------- corps : lus dans la page à la première demande, les plus anciens sont libérés
+  lods(look) {
+    const e = this.geo.get(look); if (e) { e.t = this.t; return e; } if (!MK.ok) MK.load(); loadEngine(); if (!this.wait.has(look)) { this.wait.add(look); Promise.all([body(look), skin(look, !this.g.q.detail), MK.load()]).then(([m, tex]) => { this.wait.delete(look); this.geo.set(look, { ...m, tex, dx: DX[look] || 0, t: this.t, look }); this.trim(); }, e2 => { this.err = String(e2?.stack || e2); console.warn('corps', look, e2); }); } return null;
   }
+  trim() { const mx = this.g.q.detail ? 7 : 5; if (this.geo.size <= mx) return; const used = new Set(); for (const a of this.L) used.add(a.b.model); for (const l of this.limbs) used.add(l.model); if (this.keep) used.add(this.keep); const L = [...this.geo.values()].filter(e => !used.has(e)).sort((a, b) => a.t - b.t); while (this.geo.size > mx && L.length) { const e = L.shift(); this.geo.delete(e.look); for (const g of e.L) g.dispose(); e.tex.dispose(); } }
+  // habille un corps : taille et nuances des vêtements tirées au sort
+  dress(b, look, kind, m) { const K = TYPES[kind], T = TINT[look] || TINT.tous, t = () => { const k = pick(T), v = rnd(0.82, 1.10); return k.map(c => c * v); }, sk = rnd(0.86, 1.08), f = [sk * rnd(0.96, 1.04), sk, sk * rnd(0.94, 1.04)], h = rnd(0.7, 1.2), one = [1, 1, 1]; b.model = m; b.reset({ m, kind, S: rnd(...K.S), tint: [f, [h, h, h], t(), t(), t(), t(), one, one] }); return b; }
   make(kind, look, x, y, z, o = {}) {
-    const lods = this.lods(look); if (!lods) return null; const K = TYPES[kind], b = this.dress(this.pool.pop() || new Dead(this.g.pipe, this.g.q), look, kind, lods); b.x = x; b.y = y; b.z = z; b.yaw = o.yaw ?? rnd(-3.14, 3.14); const m = rnd(0.86, 1.14);
+    const m0 = this.lods(look); if (!m0) return null; const K = TYPES[kind], b = this.dress(this.pool.pop() || new Dead(this.g.pipe, this.g.q), look, kind, m0); b.x = x; b.y = y; b.z = z; b.yaw = o.yaw ?? rnd(-3.14, 3.14); const m = rnd(0.86, 1.14);
     const a = { b, kind, look, K, hp: K.hp * rnd(0.92, 1.08), max: K.hp, st: 'wander', t: rnd(0, 3), tk: rnd(0, 0.3), goal: null, v: 0, vy: 0, m, cd: 0, d: 99, see: 0, last: null, wind: K.wind || 0, legs: 0, moan: rnd(1, 9), av: 0, avT: 0, stuck: 0, side: Math.random() < 0.5 ? 1 : -1, group: o.group || 0, vis: false, air: 0, pend: 0, kvx: 0, kvz: 0, still: 0 }; this.L.push(a); return a;
   }
-  drop(a) { a.b.hide(); a.b.lods = null; if (this.pool.length < 10) this.pool.push(a.b); else a.b.dispose(); const i = this.L.indexOf(a); if (i >= 0) this.L.splice(i, 1); }
-  clear() { while (this.L.length) this.drop(this.L[0]); this.flow.age = 9; }
+  drop(a) { a.b.hide(); a.b.lods = null; a.b.model = null; if (this.pool.length < 10) this.pool.push(a.b); else a.b.dispose(); const i = this.L.indexOf(a); if (i >= 0) this.L.splice(i, 1); }
+  clear() { while (this.L.length) this.drop(this.L[0]); for (const l of this.limbs) l.dispose(); this.limbs.length = 0; this.flow.age = 9; }
   // ---------------------------------------------------------------- apparition
   quota() {
     const g = this.g, h = g.hour; if (this.force) return this.force; if (!isNight(h)) return 0; const n = h >= 21 ? h - 21 : h + 3, k = n < 4 ? lerp(0.35, 1, smooth(0, 3.6, n)) : lerp(1, 0.55, smooth(5.5, 9, n)), T = planAt(g.p.x, g.p.z, 40); return Math.max(1, Math.round(this.cap * (g.red ? Math.max(T ? 0.9 : 0.5, T ? DANGER[T.id] : 0) : T ? DANGER[T.id] : OUT) * k));
   }
   looks(x, z) { const T = planAt(x, z, 30); return T ? BY_TOWN[T.id] : WILD; }
   spawn() {
-    const g = this.g, room = this.quota() - this.alive; if (room <= 0) return; const L = this.looks(g.p.x, g.p.z), look = pick(L); for (const k of L) if (!this.geo.has(k)) this.lods(k); if (!this.geo.has(look)) return; const S = g.fauna.spot(42, planAt(g.p.x, g.p.z, 0) ? 80 : 105); if (!S || Math.hypot(S.x - g.p.x, S.z - g.p.z) < 40) return; const C = g.world.colliders;
-    const q = Math.random(), kind = q < (g.red ? 0.56 : 0.70) ? 'marcheur' : q < (g.red ? 0.90 : 0.95) ? 'coureur' : 'costaud', n = kind === 'marcheur' ? Math.min(room, Math.round(rnd(1, 4.4))) : 1, gr = Math.random(); for (let i = 0; i < n; i++) { const x = S.x + (i ? rnd(-3, 3) : 0), z = S.z + (i ? rnd(-3, 3) : 0), y = C.ground(x, z, g.map.height(x, z) + 0.4, 0.5, 0); const lk = i ? pick(L) : look; const a = this.make(kind, this.geo.has(lk) ? lk : look, x, y, z, { group: gr }); if (a) { a.st = 'wander'; a.t = rnd(1, 4); if (Math.random() < (g.red ? 0.9 : 0.55)) { a.goal = { x: g.p.x + rnd(-22, 22), z: g.p.z + rnd(-22, 22) }; a.t = rnd(12, 26); } } }
+    const g = this.g, room = this.quota() - this.alive; if (room <= 0) return; const L = this.looks(g.p.x, g.p.z), look = pick(L); for (const k of L) if (!this.geo.has(k)) this.lods(k); if (!this.geo.has(look)) return; const S = g.fauna.spot(FAR0, planAt(g.p.x, g.p.z, 0) ? 105 : 125); if (!S || Math.hypot(S.x - g.p.x, S.z - g.p.z) < FAR0) return; const C = g.world.colliders; if (Math.hypot(S.x - (g.p.x + g.body.vx * 6), S.z - (g.p.z + g.body.vz * 6)) < FAR0 - 6) return; // pas non plus là où il va
+    const q = Math.random(), kind = q < (g.red ? 0.56 : 0.70) ? 'marcheur' : q < (g.red ? 0.90 : 0.95) ? 'coureur' : 'costaud', n = kind === 'marcheur' ? Math.min(room, Math.round(rnd(1, 4.4))) : 1, gr = Math.random(); for (let i = 0; i < n; i++) { const x = S.x + (i ? rnd(-3, 3) : 0), z = S.z + (i ? rnd(-3, 3) : 0), y = C.ground(x, z, g.map.height(x, z) + 0.4, 0.5, 0); const lk = kind === 'costaud' ? 'costaud' : i ? pick(L) : look; if (kind === 'costaud' && !this.lods('costaud')) return; const a = this.make(kind, this.geo.has(lk) ? lk : look, x, y, z, { group: gr }); if (a) { a.st = 'wander'; a.t = rnd(1, 4); if (Math.random() < (g.red ? 0.9 : 0.55)) { a.goal = { x: g.p.x + rnd(-24, 24), z: g.p.z + rnd(-24, 24) }; a.t = rnd(30, 60); } } }
   }
   // un mort devant le joueur, depuis l'écran Test
-  test(kind = 'marcheur', dist = 7) { const g = this.g, look = pick(this.looks(g.p.x, g.p.z)); if (!this.lods(look)) { this.pendT = { kind, dist, n: 0 }; return false; } const yaw = g.cam.yaw, x = g.p.x - Math.sin(yaw) * dist, z = g.p.z - Math.cos(yaw) * dist, y = g.world.colliders.ground(x, z, g.p.y + 0.6, 0.6, 0); const a = this.make(kind, look, x, y, z, { yaw: yaw }); if (a) { a.test = true; a.st = 'chase'; a.t = 20; } return !!a; }
+  test(kind = 'marcheur', dist = 16) { const g = this.g, look = kind === 'costaud' ? 'costaud' : pick(this.looks(g.p.x, g.p.z)); if (!this.lods(look)) { this.pendT = { kind, dist, n: 0 }; return false; } const yaw = g.cam.yaw, x = g.p.x - Math.sin(yaw) * dist, z = g.p.z - Math.cos(yaw) * dist, y = g.world.colliders.ground(x, z, g.p.y + 0.6, 0.6, 0); const a = this.make(kind, look, x, y, z, { yaw: yaw }); if (a) { a.test = true; a.st = 'chase'; a.t = 20; } return !!a; }
 
   // ---------------------------------------------------------------- sens
   sight(a) {
@@ -55,17 +60,18 @@ export class Horde {
     if (g.body.speed > 5.2 && (this.stT = (this.stT || 0) - dt) <= 0) { this.stT = 0.6; for (const a of this.L) if (a.d < 13) this.hear(a, { x: p.x, z: p.z, y: p.y, r: 13 }); }
     const cam = g.cam.pos, fx = -Math.sin(g.cam.yaw), fz = -Math.cos(g.cam.yaw); let chase = 0, bodies = 0; if (this.L.some(a => a.st !== 'dead' && a.d < 26)) this.flow.update(p, dt, g.q.detail ? 1.1 : 0.7); const C = g.world.colliders;
     for (let i = this.L.length - 1; i >= 0; i--) {
-      const a = this.L[i], b = a.b; a.d = Math.hypot(p.x - b.x, p.z - b.z); const cx = b.x - cam.x, cz = b.z - cam.z, dc = Math.hypot(cx, cz); a.vis = dc < 4 || (cx * fx + cz * fz) / Math.max(0.1, dc) > 0.42; if (!Number.isFinite(b.x + b.y + b.z)) { this.drop(a); continue; }
-      if (a.st === 'dead') { bodies++; if ((bodies > this.bodies || a.d > 110) && !a.vis) { this.drop(a); continue; } if (b.rag && !b.rag.sleep) b.fall(dt, C); b.show(dc, dc < 90 && (a.vis || dc < 12)); continue; }
-      if ((a.d > 135 && !a.vis) || (day && !a.vis && a.d > 24 && !a.test) || (day && a.d > 70 && !a.test)) { this.drop(a); continue; }
+      const a = this.L[i], b = a.b; if (a.spurt) { const q = a.spurt; q.t -= dt; if ((q.n -= dt) <= 0) { q.n = 0.10 + 0.16 * Math.random() + (3.4 - q.t) * 0.05; if (a.d < 40) g.cbt.spurt(b.bone(q.i, V()), V(rnd(-0.6, 0.6), q.i === BI.head ? 1.6 : 0.3, rnd(-0.6, 0.6)), 0.5 + 0.16 * q.t); } if (q.t <= 0) a.spurt = null; } a.d = Math.hypot(p.x - b.x, p.z - b.z); const cx = b.x - cam.x, cz = b.z - cam.z, dc = Math.hypot(cx, cz); a.vis = dc < 4 || (cx * fx + cz * fz) / Math.max(0.1, dc) > 0.42; if (!Number.isFinite(b.x + b.y + b.z)) { this.drop(a); continue; }
+      if (a.down) { b.fall(dt, C); b.show(dc, dc < 90); a.down += dt; if (a.down > 2.2 && (!b.rag || b.rag.sleep || a.down > 5)) { b.rise(C.ground(b.r.root.x, b.r.root.z, b.r.root.y + 0.2, 0.4, 0.05)); a.down = 0; a.v = 0; a.pend = 0; } continue; }
+      if (a.st === 'dead') { bodies++; if ((bodies > this.bodies || a.d > 110) && !a.vis) { this.drop(a); continue; } if (b.rag && !b.rag.sleep) b.fall(dt, C); if (!a.pooled && b.dead > 1.3) { a.pooled = true; if (a.d < 60) g.cbt.pool(b.bone(b.hid?.some(h => h[1] === BI.head) ? BI.neck : BI.chest, V()), rnd(0.55, 0.95) * b.S); } b.show(dc, dc < 110 && (a.vis || dc < 12)); continue; }
+      if ((a.d > 150 && !a.vis) || (day && !a.vis && a.d > 24 && !a.test) || (day && a.d > 70 && !a.test)) { this.drop(a); continue; }
       if (day && a.st !== 'flee' && !a.test && g.hour < 20) { a.st = 'flee'; a.t = 60; const an = Math.atan2(b.x - p.x, b.z - p.z); a.goal = { x: b.x + Math.sin(an) * 90, z: b.z + Math.cos(an) * 90 }; }
-      a.tk -= dt; if (a.tk <= 0) { a.tk = a.d < 14 ? 0.16 : a.d < 40 ? 0.35 : 0.8; this.think(a); } this.move(a, dt); if (a.st === 'chase') chase++;
+      if (b.up) { a.pend = 0; b.v = 0; b.pose(dt, (x, z) => C.ground(x, z, b.y + 0.05, 0.36, 0), false); b.show(dc, true); continue; } a.tk -= dt; if (a.tk <= 0) { a.tk = a.d < 14 ? 0.16 : a.d < 40 ? 0.35 : 0.8; this.think(a); } this.move(a, dt); if (a.st === 'chase') chase++;
       // l'image : fluide de près, une image sur deux ou trois au loin
       a.pend += dt; const ev = dc < 18 ? 1 : dc < 40 ? 2 : 3; if (a.vis || dc < 10) { if ((g.frameN + i) % ev === 0 || dc < 18) { b.reach = a.st === 'chase' && a.d < 9 ? 1 : a.st === 'chase' ? 0.45 : 0; b.crawl = a.crawl ? 1 : 0; b.v = a.v; const ty = Math.atan2(p.x - b.x, p.z - b.z); b.lookY = a.st === 'chase' || a.d < 6 ? wrap(ty - b.yaw) : a.gz || 0; b.lookP = a.st === 'chase' && a.d < 12 ? clamp(-(p.y + 1.45 - b.y - (a.crawl ? 0.35 : 1.5)) / Math.max(1, a.d), -0.5, 0.5) : 0; b.pose(a.pend, (x, z) => C.ground(x, z, b.y + 0.05, 0.36, 0), dc > 22); a.pend = 0; } b.show(dc, true); } else { b.show(dc, false); b.fresh = true; if (a.pend > 0.4) a.pend = 0; }
       if ((a.moan -= dt) <= 0) { a.moan = rnd(4, 11) * (a.st === 'chase' ? 0.55 : 1); this.say(a, a.st === 'chase' ? 'growl' : 'moan'); }
       if (a.bleed > 0) { a.bleed -= dt; if ((a.blT = (a.blT || 0) - dt) <= 0) { a.blT = rnd(0.25, 0.7); g.cbt?.drip?.(b.x + rnd(-0.2, 0.2), b.z + rnd(-0.2, 0.2), b.y + 0.4, rnd(0.04, 0.10)); } }
     }
-    this.hot += ((chase ? 1 : 0) - this.hot) * (1 - Math.exp(-dt * 0.8)); this.crowd(dt);
+    this.dolls.step(dt); for (let i = this.limbs.length - 1; i >= 0; i--) { const l = this.limbs[i]; l.t += dt; const d = Math.hypot(l.root.x - cam.x, l.root.z - cam.z); l.mesh.visible = d < 70; l.sm.visible = d < 25; if (l.t > 70 || d > 120) { l.dispose(); this.limbs.splice(i, 1); } } this.hot += ((chase ? 1 : 0) - this.hot) * (1 - Math.exp(-dt * 0.8)); this.crowd(dt);
   }
   think(a) {
     const g = this.g, b = a.b, p = g.p; a.t -= a.d < 14 ? 0.16 : a.d < 40 ? 0.35 : 0.8; if (a.st === 'flee') { if (a.t <= 0) a.t = 5; return; } const s = this.sight(a); if (s) { a.see = 1.6; a.last = { x: p.x, z: p.z, y: p.y }; this.alert(a); a.t = 9; a.stay = 0; } else a.see = Math.max(0, a.see - 0.3);
@@ -95,13 +101,26 @@ export class Horde {
   crowd() { const L = this.L, p = this.g.p; for (let i = 0; i < L.length; i++) { const a = L[i]; if (a.st === 'dead' || a.d > 45) continue; const b = a.b; for (let j = i + 1; j < L.length; j++) { const c = L[j]; if (c.st === 'dead') continue; const o = c.b, dx = o.x - b.x, dz = o.z - b.z, d2 = dx * dx + dz * dz, R = 0.60; if (d2 > R * R || Math.abs(o.y - b.y) > 1.2) continue; const d = Math.sqrt(d2) || 1e-3, k = (R - d) / d * 0.30; b.x -= dx * k; b.z -= dz * k; o.x += dx * k; o.z += dz * k; } if (!this.g.cars.cur && a.d < 0.62 && Math.abs(p.y - b.y) < 1.4) { const d = Math.max(0.05, a.d), k = (0.62 - d) / d * 0.6; b.x -= (p.x - b.x) * k; b.z -= (p.z - b.z) * k; } } }
 
   // ---------------------------------------------------------------- tirs et coups (même forme que les animaux)
-  cast(o, d, max) { let best = null; for (const a of this.L) { if (!a.b.lods) continue; const h = a.b.cast(o, d, best ? best.t : max); if (h) { const p = V().copy(d).multiplyScalar(h.t).add(o), A = a.b.bone(h.i, V()), n = p.clone().sub(A); n.addScaledVector(d, -n.dot(d)).addScaledVector(d, -0.6 * (n.length() + 0.02)).normalize(); best = { t: h.t, n, kind: 'flesh', part: h.part, obj: a, side: h.side }; a.side0 = h.side; } } return best; }
+  cast(o, d, max) { let best = null; for (const a of this.L) { if (!a.b.lods) continue; const h = a.b.cast(o, d, best ? best.t : max); if (h) { const p = V().copy(d).multiplyScalar(h.t).add(o), A = a.b.bone(h.i, V()), n = p.clone().sub(A); n.addScaledVector(d, -n.dot(d)).addScaledVector(d, -0.6 * (n.length() + 0.02)).normalize(); best = { t: h.t, n, kind: 'flesh', part: h.part, obj: a, side: h.side }; a.side0 = h.side; a.hitI = h.i; } } return best; }
   aim(o, d, p) { let best = null, bs = 1; for (const a of this.L) { if (a.st === 'dead') continue; const b = a.b, c = b.bone(2, V()); if (a.crawl) c.copy(b.bone(4, V())); const dp = Math.hypot(b.x - p.x, b.z - p.z); if (dp > 45) continue; const v = V().subVectors(c, o), l = v.length(), an = Math.acos(clamp(v.dot(d) / l, -1, 1)), lim = clamp(0.62 / Math.max(0.6, dp) + 0.030, 0.045, 0.50), s = an / lim; if (s < bs) { bs = s; best = { a, c, s, dp }; } } return best; }
-  damage(a, n, dir, part, p, D, imp = 3) {
-    const b = a.b, melee = D?.cls?.startsWith('melee'); if (a.st === 'dead') { b.push(p, dir, imp); b.wound(p, 0.045); return { crit: false }; } const crit = part === 'head', q = n * (crit ? 3 : part === 'legs' ? 0.7 : part === 'arm' ? 0.6 : 1); a.hp -= q; a.bleed = Math.min(9, (a.bleed || 0) + 2); b.wound(p, clamp(0.028 + q * 0.0006, 0.03, 0.085)); if (part === 'legs') { a.legs += q / a.max; if (a.legs > 0.62 && !a.crawl && a.kind !== 'costaud') { a.crawl = true; a.hp = Math.max(a.hp, 8); } }
-    if (a.hp <= 0) { this.kill(a, dir, p, imp * (melee ? 1.3 : 1)); return { crit, kill: true }; } const k = clamp(q / 34, 0.35, 1.7) / (a.kind === 'costaud' ? 2.6 : 1); b.flinch(dir, part, a.side0 || 'L', k); a.v *= clamp(1 - k * 0.55, 0, 1); if (b.atk >= 0 && b.atk < 0.45 && k > 0.55) { b.atk = -1; a.cd = rnd(0.3, 0.7); } const kn = clamp(imp * 0.22 * k, 0, 2.4); a.kvx += dir.x * kn; a.kvz += dir.z * kn; if (Math.random() < 0.6) this.say(a, 'hurt'); if (a.st !== 'chase') { a.last = { x: this.g.p.x, z: this.g.p.z, y: this.g.p.y }; this.alert(a); } a.t = 14; return { crit };
+  // membre touché -> endroit où il peut être tranché
+  limbOf(a, part) { const s = a.side0 || 'L', b = a.b; if (part === 'head') return b.has('head') ? 'head' : null; const lo = a.hitI, up = part === 'arm' ? 'arm' + s : 'thigh' + s, dn = part === 'arm' ? 'fore' + s : 'shin' + s; if (part !== 'arm' && part !== 'legs') return null; if (!b.has(up)) return null; const low = b.has(dn) && lo !== BI[up]; return low ? dn : b.has(dn) && part === 'legs' ? dn : up; }
+  // tranche un membre : morceau qui vole, jets de sang, éclats
+  chop(a, k, dir, f = 1, burst = false) {
+    const g = this.g, b = a.b; if (!k || !b.lods || !b.has(k)) return false; const own = burst ? null : new Limb(b, k, this.dolls, V(dir.x * 2.4 * f + rnd(-0.8, 0.8), 1.6 + rnd(0, 1.6), dir.z * 2.4 * f + rnd(-0.8, 0.8)), V(rnd(-9, 9), rnd(-6, 6), rnd(-9, 9))), p = b.sever(k); if (!p) { own?.dispose(); return false; } b.send(); if (own) { this.limbs.push(own); if (this.limbs.length > (g.q.detail ? 8 : 4)) this.limbs.shift().dispose(); }
+    const up = V(0, 1, 0), d = dir.clone().addScaledVector(up, 0.4).normalize(); g.cbt.blood(p, d, burst ? 110 : 80); if (burst) { g.cbt.spurt(p, up.clone().addScaledVector(dir, 0.4), 1.5); g.cbt.gibs(p.clone().addScaledVector(up, 0.10), dir, g.q.detail ? 9 : 5, 1.1); } else g.cbt.gibs(p, dir, 2, 0.7); g.snd.gore?.(a.d, burst); a.spurt = { i: BI[k], t: k === 'head' ? 2.6 : 3.4, n: 0 }; if (/^(thigh|shin)/.test(k) && a.st !== 'dead') { a.crawl = true; a.hp = Math.max(a.hp, 8); } return true;
   }
-  kill(a, dir, p, imp, car = false) { const g = this.g, b = a.b; if (a.st === 'dead') return; if (b.lods && b.fresh) { b.pose(1 / 60, (x, z) => g.world.colliders.ground(x, z, b.y + 0.05, 0.36, 0), true); b.fresh = false; } a.st = 'dead'; a.goal = null; this.kills++; this.say(a, 'die'); b.collapse(p, dir, clamp(imp * 0.62, 0.7, car ? 13 : 7)); a.tags = Math.round(rnd(...a.K.tags)); g.onUndead?.(a); }
+  damage(a, n, dir, part, p, D, imp = 3) {
+    const b = a.b, melee = D?.cls?.startsWith('melee'), blade = melee && D?.cls !== 'melee1', arm = a.arm || (a.arm = {}), heavy = n >= 42 || imp >= 7 || blade; if (!b.lods) return { crit: false }; const lk = this.limbOf(a, part), wear = lk && (arm[lk] = (arm[lk] || 0) + n * (imp >= 7 ? 1.5 : 1)); const cut = () => part === 'head' ? heavy && Math.random() < (blade ? 0.55 : 0.75) : wear > (part === 'legs' ? 105 : 72) || (heavy && wear > 45 && Math.random() < 0.5);
+    if (a.st === 'dead') { b.push(p, dir, imp); b.wound(p, clamp(0.022 + n * 0.0004, 0.024, 0.05)); if (lk && cut()) this.chop(a, lk, dir, clamp(imp / 5, 0.6, 2), part === 'head' && !blade); return { crit: false }; } const crit = part === 'head', q = n * (crit ? 3 : part === 'legs' ? 0.7 : part === 'arm' ? 0.6 : 1); a.hp -= q; a.bleed = Math.min(9, (a.bleed || 0) + 2); b.wound(p, clamp(0.024 + n * 0.0005, 0.026, 0.060)); if (part === 'legs') { a.legs += q / a.max; if (a.legs > 0.62 && !a.crawl && a.kind !== 'costaud') { a.crawl = true; a.hp = Math.max(a.hp, 8); } }
+    if (a.hp <= 0) { this.kill(a, dir, p, imp * (melee ? 1.3 : 1)); if (lk && cut()) this.chop(a, lk, dir, clamp(imp / 5, 0.6, 2), crit && !blade); return { crit, kill: true }; } if (lk && !crit && a.kind !== 'costaud' && cut()) this.chop(a, lk, dir, clamp(imp / 5, 0.6, 2)); if (a.down) return { crit }; const k = clamp(q / 34, 0.35, 1.7) / (a.kind === 'costaud' ? 2.6 : 1);
+    // gros choc : il tombe, puis se relève
+    if (imp >= 6.5 && a.kind !== 'costaud' && !a.crawl && part !== 'arm' && Math.random() < (melee ? 0.45 : 0.6)) { this.floor(a, dir, p, imp * 0.55); a.last = { x: this.g.p.x, z: this.g.p.z, y: this.g.p.y }; a.st = 'chase'; a.t = 14; return { crit }; }
+    b.flinch(dir, part, a.side0 || 'L', k); a.v *= clamp(1 - k * 0.55, 0, 1); if (b.atk >= 0 && b.atk < 0.45 && k > 0.55) { b.atk = -1; a.cd = rnd(0.3, 0.7); } const kn = clamp(imp * 0.22 * k, 0, 2.4); a.kvx += dir.x * kn; a.kvz += dir.z * kn; if (Math.random() < 0.6) this.say(a, 'hurt'); if (a.st !== 'chase') { a.last = { x: this.g.p.x, z: this.g.p.z, y: this.g.p.y }; this.alert(a); } a.t = 14; return { crit };
+  }
+  // jeté à terre : il se relèvera
+  floor(a, dir, p, imp, o = {}) { const g = this.g, b = a.b; if (a.st === 'dead' || a.down || b.up || !b.lods) return; if (b.fresh) b.pose(1 / 60, (x, z) => g.world.colliders.ground(x, z, b.y + 0.05, 0.36, 0), true); a.down = 0.01; a.v = a.kvx = a.kvz = 0; b.atk = -1; a.tgt = null; b.collapse(p, dir, imp, { ...o, live: true }); this.say(a, 'hurt'); }
+  kill(a, dir, p, imp, car = false) { const g = this.g, b = a.b; if (a.st === 'dead') return; if (b.lods && b.fresh) { b.pose(1 / 60, (x, z) => g.world.colliders.ground(x, z, b.y + 0.05, 0.36, 0), true); b.fresh = false; } a.st = 'dead'; a.goal = null; this.kills++; this.say(a, 'die'); { const f = car ? { v: V(dir.x * imp * 0.72, dir.y * imp * 0.72 + 0.8, dir.z * imp * 0.72), spin: V(dir.z * 5, rnd(-3, 3), -dir.x * 5) } : {}; b.collapse(p, dir, car ? 0 : clamp(imp * 0.62, 0.7, 7), f); } a.down = 0; a.tags = Math.round(rnd(...a.K.tags)); g.onUndead?.(a); }
   blast(p, R, n) { for (const a of [...this.L]) { const b = a.b, c = V(b.x, b.y + (a.crawl || a.st === 'dead' ? 0.3 : 0.95), b.z), d = c.distanceTo(p); if (d < R * 1.4) { const v = c.clone().sub(p).setY(0.6).normalize(); a.side0 = 'L'; this.damage(a, n * (1 - d / (R * 1.5)), v, 'body', c.addScaledVector(v, -0.12), null, 11); } } }
   // renversé par la voiture du joueur : poussé au pas, projeté dès que ça va vite
   ram(a, c) {
@@ -111,5 +130,5 @@ export class Horde {
   }
   // fouille d'un corps
   near(p, fx, fz) { let best = null, bd = 1.9; for (const a of this.L) { if (a.st !== 'dead' || a.done || a.b.dead < 0.9) continue; const b = a.b, d = Math.hypot(b.x - p.x, b.z - p.z); if (d > bd || Math.abs(b.r.root.y - p.y) > 1.4 || ((b.x - p.x) * fx + (b.z - p.z) * fz) / Math.max(0.3, d) < -0.2) continue; bd = d; best = { a, act: ['Search', a.K.name, 'bagIn'] }; } return best; }
-  dispose() { for (const a of this.L) a.b.dispose(); for (const b of this.pool) b.dispose(); this.L.length = this.pool.length = 0; for (const l of this.geo.values()) for (const g of l) g.dispose(); this.geo.clear(); }
+  dispose() { for (const a of this.L) a.b.dispose(); for (const b of this.pool) b.dispose(); this.L.length = this.pool.length = 0; for (const e of this.geo.values()) { for (const g of e.L) g.dispose(); e.tex.dispose(); } this.geo.clear(); }
 }

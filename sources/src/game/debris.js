@@ -8,7 +8,10 @@ import { buildWeapon } from '../models/weapons.js';
 const FAR = new THREE.Vector4(0, 0, 1e6, 1e6 + 1), Y = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3(), q0 = new THREE.Quaternion(), rnd = (x, y) => x + (y - x) * Math.random();
 // axe Z = longueur
 const shell = f => { const k = new Kit(0); k.push(new THREE.Matrix4().makeRotationX(Math.PI / 2)); f(k); k.pop(); return k.geometry(); };
+const lump = (n, sx, sy, sz, mat, tint, seed) => { const k = new Kit(0); k.mat(mat, { tint, wear: 0 }); const g = new THREE.IcosahedronGeometry(1, n), P = g.attributes.position, st = k.verts; for (let i = 0; i < P.count; i++) { a.fromBufferAttribute(P, i); const f = 1 + 0.30 * Math.sin(a.x * 5 + seed) * Math.sin(a.y * 4 + seed * 2) + 0.18 * Math.sin(a.z * 9 + seed * 3); const nn = a.clone(); k.vert(a.x * sx * f, a.y * sy * f, a.z * sz * f, nn.x, nn.y, nn.z, i * 0.01, 0); } for (let i = 0; i < P.count; i += 3) k.i.push(st + i, st + i + 1, st + i + 2); return k.geometry(); };
 const GEO = {
+  // chair et éclats d'os
+  m: () => lump(1, 0.026, 0.018, 0.034, 'cuir', [0.40, 0.055, 0.045], 1.3), o: () => lump(1, 0.022, 0.009, 0.030, 'polymere', [0.72, 0.52, 0.42], 4.1),
   p: () => shell(k => { k.mat('laiton', { wear: 0.2 }); k.lathe([[0, -0.0145], [0.0074, -0.0145], [0.0074, -0.0125], [0.0064, -0.0118], [0.0072, -0.0105], [0.0070, 0.0145], [0.0060, 0.0145], [0.0058, -0.004], [0, -0.004]], 10); }),
   r: () => shell(k => { k.mat('laiton', { wear: 0.2 }); k.lathe([[0, -0.0335], [0.0072, -0.0335], [0.0072, -0.0312], [0.0062, -0.0305], [0.0071, -0.0290], [0.0068, 0.0140], [0.0047, 0.0215], [0.0046, 0.0335], [0.0038, 0.0335], [0.0038, 0.004], [0, 0.004]], 10); }),
   s: () => shell(k => { k.mat('polymere', { tint: [0.62, 0.13, 0.09], wear: 0.2 }); k.lathe([[0.0145, -0.018], [0.0145, 0.044], [0.0128, 0.046], [0.0122, 0.030], [0, 0.028]], 12); k.mat('laiton', { wear: 0.2 }); k.lathe([[0, -0.046], [0.0165, -0.046], [0.0165, -0.0425], [0.0148, -0.042], [0.0148, -0.018]], 12); }),

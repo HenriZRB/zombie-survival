@@ -1,0 +1,1 @@
+for c in "$@"; do s=${c%%_*}; f=bvh/$c.bvh; [ -s $f ] || { S=$(printf "%03d" $s); for u in "data/$s/$c.bvh" "data/$S/$c.bvh" "data/$S/$(printf '%s_%s' $S ${c##*_}).bvh"; do curl -s -L -m 60 -o $f "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/$u"; head -c 9 $f | grep -q HIERARCHY && break; rm -f $f; done; }; ls -la $f 2>/dev/null | awk '{print $5,$9}'; done

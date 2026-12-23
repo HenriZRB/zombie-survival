@@ -11,6 +11,8 @@ const out = process.argv.find(a => a.startsWith('--out='))?.slice(6) || 'dist/in
 const r = await build({ entryPoints: [entry], bundle: true, minify: false, format: 'iife', target: ['es2021', 'safari15'], write: false, plugins: [glsl], legalComments: 'none', charset: 'utf8', logLevel: 'warning', loader: { '.css': 'text' } });
 let js = r.outputFiles[0].text; if (!dev) js = (await transform(js, { minify: true, target: ['es2021', 'safari15'], legalComments: 'none', charset: 'utf8' })).code;
 js = js.replace(/<\/script/gi, '<\\/script');
-const html = fs.readFileSync('src/index.html', 'utf8').replace('/*SCRIPT*/', () => js);
+// corps, images et mouvements : à part du code, lus à la demande
+const A = 'src/assets/', files = fs.existsSync(A) ? fs.readdirSync(A).filter(f => /\.(bin|webp)$/.test(f)).map(f => `<script type="text/plain" id="r-${f.replace(/\.\w+$/, '')}">${fs.readFileSync(A + f).toString('base64')}</script>`).join('\n') : '';
+const html = fs.readFileSync('src/index.html', 'utf8').replace('<!--FICHIERS-->', () => files).replace('/*SCRIPT*/', () => js);
 fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync(out, html);
 console.log(out, (html.length / 1024).toFixed(0) + ' Ko');

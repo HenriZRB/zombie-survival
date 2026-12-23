@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 
 const N = 44, SIZE = 44, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-let ready = false; export const loadEngine = () => RAPIER.init().then(() => { ready = true; }).catch(() => { ready = false; });
+let ready = false, wait = null; export const physicsOk = () => ready, loadEngine = () => wait || (wait = RAPIER.init().then(() => { ready = true; }).catch(() => { ready = false; }));
 export class Engine {
   constructor(cars) { this.M = cars; this.c = null; this.w = null; this.v = new THREE.Vector3(); this.a = new THREE.Vector3(); }
   get ok() { return ready; }

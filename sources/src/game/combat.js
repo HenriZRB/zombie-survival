@@ -47,6 +47,7 @@ export class Combat {
   // après l'animation : l'arme est en place, on peut tirer
   post(dt, busy) {
     const H = this.H, g = this.g, D = this.D, s = this.slot; if (this.v) { H.step(this.stop > 0 ? dt * 0.12 : dt, (k, a) => this.event(k, a)); this.stop = Math.max(0, this.stop - dt); }
+    if (this.v && this.v.id !== this.rk) { this.rk = this.v.id; this.rkT = 0.62; } else if (this.rkT > 0 && (this.rkT -= dt) <= 0) { H.rack(); if (['pistolet', 'mitraillette', 'fusil_assaut'].includes(this.v?.id)) g.snd.gun('slide'); }
     this.bloom = Math.max(0, this.bloom - dt * (3 + this.bloom * 5)); let laser = false;
     if (D && s && !busy) {
       const A = g.actor.arms, mel = D.cls.startsWith('melee'), ready = A.eq > 0.80 && (mel || A.aim > 0.80);
@@ -111,16 +112,21 @@ export class Combat {
   strike(h, dmg, dir, D, b) { const r = h.tgt.damage(h.obj, dmg, dir.clone(), h.part, h.p, D, b ? b.B.imp * b.k : 4); this.g.hud.hitmark(r?.crit); if (h.kind === 'target') this.impact({ ...h, kind: 'wood' }, dir, 1, 3, true); else if (h.kind === 'flesh') this.blood(h.p, dir, dmg, h.n); }
   // sang : gerbe de sortie, retour vers le tireur, filaments, gouttes, brume, puis taches au mur et au sol
   blood(p, dir, dmg, n = null) {
-    const P = this.pt, k = clamp(0.55 + dmg / 75, 0.6, 1.7), N = q => Math.max(1, Math.round(q * k * this.near)), R = [0.155, 0.007, 0.006], side = V(-dir.z, 0, dir.x).normalize(), out = p.clone().addScaledVector(dir, 0.10);
-    for (let i = 0; i < 2; i++) P.add({ k: PT.splash, p: out, v: dir.clone().multiplyScalar(rnd(1.4, 2.6)).add(V(rnd(-0.3, 0.3), rnd(0.1, 0.7), rnd(-0.3, 0.3))), s: 0.07 * k, e: rnd(0.30, 0.46) * k, T: rnd(0.24, 0.36), g: 2.5, d: 3.5, c: R, a: 1 });
-    if (n) P.add({ k: PT.splash, p, v: n.clone().multiplyScalar(rnd(0.7, 1.3)).add(V(0, 0.35, 0)), s: 0.05 * k, e: rnd(0.20, 0.30) * k, T: 0.26, g: 2, d: 3, c: R, a: 1 });
-    for (let i = 0; i < N(7); i++) P.add({ k: PT.jet, p: out, v: dir.clone().multiplyScalar(rnd(2.6, 7.5)).addScaledVector(side, rnd(-1.5, 1.5)).add(V(0, rnd(-0.2, 2.3), 0)), s: rnd(0.012, 0.028) * k, e: 0.006, T: rnd(0.26, 0.55), g: 9.8, d: 1.2, st: rnd(0.045, 0.085), c: R, a: 1 });
-    for (let i = 0; i < N(17); i++) P.add({ k: PT.drop, p: i % 4 || !n ? out : p, v: (i % 4 || !n ? dir : n).clone().multiplyScalar(rnd(0.8, 5.5)).addScaledVector(side, rnd(-1.6, 1.6)).add(V(rnd(-0.4, 0.4), rnd(-0.2, 2.8), rnd(-0.4, 0.4))), s: rnd(0.006, 0.019) * k, T: rnd(0.5, 1.1), g: 9.8, st: 0.020, c: [0.13, 0.007, 0.006], a: 1 });
-    for (let i = 0; i < N(3); i++) P.add({ k: PT.smoke, p: out, v: dir.clone().multiplyScalar(rnd(0.5, 1.8)).add(V(rnd(-0.3, 0.3), rnd(0, 0.4), rnd(-0.3, 0.3))), s: 0.05, e: rnd(0.22, 0.40) * k, T: rnd(0.35, 0.7), c: [0.20, 0.018, 0.014], a: 0.34, d: 4, vr: rnd(-2, 2), low: true });
-    const h = this.ray.cast(p.clone().addScaledVector(dir, 0.25), dir, 3.4, true); if (h && h.kind !== 'ground') { this.dc.add(DT.blood, h.p.clone(), h.n.clone(), rnd(0.28, 0.50) * k); for (let i = 0; i < 2; i++) this.dc.add(DT.blood, h.p.clone().add(V(rnd(-0.35, 0.35), rnd(-0.4, 0.3), rnd(-0.35, 0.35)).projectOnPlane(h.n)), h.n.clone(), rnd(0.08, 0.18) * k); } for (let i = 0; i < Math.min(5, N(3)); i++) this.drip(p.x + dir.x * rnd(0.3, 2.2) + rnd(-0.35, 0.35), p.z + dir.z * rnd(0.3, 2.2) + rnd(-0.35, 0.35), p.y, rnd(0.10, 0.32) * k);
+    const P = this.pt, k = clamp(0.55 + dmg / 75, 0.6, 1.8), N = q => Math.max(1, Math.round(q * k * this.near)), side = V(-dir.z, 0, dir.x).normalize(), out = p.clone().addScaledVector(dir, 0.10), C = [0.082, 0.0040, 0.0032], up = V(0, 1, 0);
+    // la gerbe : vrai liquide simulé, dans le sens de la balle ; une plus petite revient vers le tireur
+    const gush = (o, d, s, T) => { const L = d.clone().normalize(); P.add({ k: PT.gush, p: o, v: L, s, T, c: C, a: 1 }); }; for (let i = 0; i < (k > 1.1 ? 2 : 1); i++) gush(out, dir.clone().addScaledVector(side, rnd(-0.28, 0.28)).addScaledVector(up, rnd(-0.05, 0.25)), rnd(0.52, 0.76) * k, rnd(0.36, 0.50)); if (n) gush(p, n.clone().addScaledVector(up, 0.25).addScaledVector(side, rnd(-0.3, 0.3)), rnd(0.24, 0.36) * k, rnd(0.28, 0.38));
+    for (let i = 0; i < 1 + (k > 1); i++) P.add({ k: PT.smoke, p: out, v: dir.clone().multiplyScalar(rnd(0.6, 1.9)).add(V(rnd(-0.3, 0.3), rnd(0, 0.4), rnd(-0.3, 0.3))), s: 0.05, e: rnd(0.18, 0.34) * k, T: rnd(0.28, 0.55), c: [0.10, 0.009, 0.007], a: 0.30, d: 4, vr: rnd(-2, 2), low: true });
+    for (let i = 0; i < N(9); i++) P.add({ k: PT.drop, p: i % 3 || !n ? out : p, v: (i % 3 || !n ? dir : n).clone().multiplyScalar(rnd(0.8, 5.0)).addScaledVector(side, rnd(-1.4, 1.4)).add(V(rnd(-0.4, 0.4), rnd(-0.2, 2.6), rnd(-0.4, 0.4))), s: rnd(0.005, 0.014) * k, T: rnd(0.5, 1.0), g: 9.8, st: 0.022, c: [0.062, 0.0035, 0.0030], a: 1 });
+    // là où elle retombe : mur derrière, sol autour, dans le bon sens
+    const h = this.ray.cast(p.clone().addScaledVector(dir, 0.25), dir, 3.6, true), wall = h && h.kind !== 'ground' && Math.abs(h.n.y) < 0.6; if (wall) { const X = V(0, 1, 0).cross(h.n).normalize(), f = 1 - 0.13 * h.t; this.dc.add(DT.blood, h.p.clone().addScaledVector(up, -0.10), h.n.clone(), rnd(0.42, 0.62) * k * f, 1, null, X, 11 + Math.floor(rnd(0, 2.99))); if (k > 0.9) this.dc.add(DT.blood, h.p.clone().addScaledVector(X, rnd(-0.4, 0.4)).addScaledVector(up, rnd(-0.2, 0.35)), h.n.clone(), rnd(0.18, 0.30) * k, 1, null, null, 4 + Math.floor(rnd(0, 3.99))); }
+    const dh = V(dir.x, 0, dir.z), l = dh.length(); if (l > 0.3 && !wall) { dh.divideScalar(l); const s = rnd(0.42, 0.66) * k, at = p.clone().addScaledVector(dh, 0.45 + s * 0.9), [q, nn] = this.normalAt(at.x, at.z, p.y); if (q.y > p.y - 2.6) this.dc.add(DT.blood, q, nn, s, 0.95, null, dh, Math.floor(rnd(0, 3.99))); } for (let i = 0; i < 1 + (k > 1); i++) this.drip(p.x + rnd(-0.4, 0.4), p.z + rnd(-0.4, 0.4), p.y, rnd(0.16, 0.30) * k, 8 + Math.floor(rnd(0, 2.99)));
   }
+  // jet d'artère d'un membre arraché
+  spurt(p, d, k = 1) { const P = this.pt; P.add({ k: PT.gush, p, v: d.clone().normalize(), s: rnd(0.34, 0.52) * k, T: rnd(0.36, 0.48), c: [0.082, 0.0040, 0.0032], a: 1 }); for (let i = 0; i < 3; i++) P.add({ k: PT.drop, p, v: d.clone().multiplyScalar(rnd(1, 3)).add(V(rnd(-0.7, 0.7), rnd(0, 1.4), rnd(-0.7, 0.7))), s: rnd(0.006, 0.014), T: rnd(0.4, 0.9), g: 9.8, st: 0.022, c: [0.062, 0.0035, 0.0030], a: 1 }); this.drip(p.x + d.x * rnd(0.2, 0.9) + rnd(-0.2, 0.2), p.z + d.z * rnd(0.2, 0.9) + rnd(-0.2, 0.2), p.y, rnd(0.14, 0.30), 8 + Math.floor(rnd(0, 2.99))); }
+  // morceaux qui volent, rebondissent et tachent
+  gibs(p, dir, n, k = 1) { const D = this.deb || this.db; for (let i = 0; i < n; i++) { const v = dir.clone().multiplyScalar(rnd(0.6, 4.2) * k).add(V(rnd(-2, 2), rnd(0.8, 4.2), rnd(-2, 2))); D?.add(i % 3 === 2 ? 'o' : 'm', p.clone().add(V(rnd(-0.06, 0.06), rnd(-0.06, 0.06), rnd(-0.06, 0.06))), v, { s: rnd(0.6, 1.5), e: 0.16, T: 40 }); } }
   normalAt(x, z, y) { const C = this.g.world.colliders, h = C.ground(x, z, y, 0.1, 0), n = V(0, 1, 0); if (!C.last) this.g.map.normal(x, z, n, 0.35); return [V(x, h + 0.004, z), n]; }
-  drip(x, z, y, r) { const [p, n] = this.normalAt(x, z, y); if (p.y < y - 3) return; this.dc.add(DT.blood, p, n, r); }
+  drip(x, z, y, r, cell = -1) { const [p, n] = this.normalAt(x, z, y); if (p.y < y - 3) return; this.dc.add(DT.blood, p, n, r, 1, null, null, cell); }
   pool(p, r) { const [q, n] = this.normalAt(p.x, p.z, p.y + 0.3); this.dc.add(DT.pool, q, n, r); }
 
   // matière touchée

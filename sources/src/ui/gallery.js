@@ -15,6 +15,8 @@ import { Colliders } from '../game/collisions.js';
 import { Beast } from '../life/beast.js';
 import { KIND, COATS } from '../life/fauna.js';
 import { Dead } from '../life/dead.js';
+import { MK } from '../life/moves.js';
+import { dollsOf } from '../life/dolls.js';
 import { BI } from '../models/character.js';
 
 // animaux : allures et humeurs montrées dans la galerie ; [vitesse relative, humeurs, infecté]
@@ -24,7 +26,7 @@ export const BEAST_ANIMS = Object.keys(MOODS);
 // un mort : allure, puis façons de tomber ; [vitesse, bras tendus, rampe, point touché, direction]
 const FALLS = { Shuffle: [0.75, 0.2], Idle: [0, 0], Run: [5.0, 0.7], Attack: [0, 1], Crawl: [0.5, 0.4, 1], 'Head shot': [0.8, 0.5, 0, 'hed', 9], 'Leg shot': [0.8, 0.5, 0, 'knL', 8], 'Shoulder shot': [0.8, 0.5, 0, 'shR', 9], 'Belly shot': [0.8, 0.5, 0, 'pel', 9], 'Next body': null };
 export const DEAD_ANIMS = Object.keys(FALLS);
-export const LOOKS = { villageois: 'Villager', villageoise: 'Village woman', fermier: 'Farmer', docker: 'Docker', ouvrier: 'Worker', citadin: 'Office worker', citadine: 'City woman', soignant: 'Medic', randonneur: 'Hiker', soldat: 'Soldier' };
+export const LOOKS = { villageois: 'Villager', villageoise: 'Village woman', fermier: 'Farmer', docker: 'Docker', ouvrier: 'Worker', citadin: 'Office worker', citadine: 'City woman', soignant: 'Medic', randonneur: 'Hiker', soldat: 'Soldier', malade: 'Patient', coureuse: 'Runner', costaud: 'Brute' };
 export const CHEST_ANIMS = ['Closed', 'Open'];
 // tenues montrées dans la galerie : sac et armes portées
 const KITS = { 'Assault Pack': [0, ['fusil_assaut', 'pistolet']], 'Patrol Pack': [1, ['fusil_assaut', 'pistolet', 'hache', 'pompe']], 'Ranger Rucksack': [2, ['fusil_assaut', 'pistolet', 'carabine', 'hache', 'batte']] };
@@ -74,8 +76,9 @@ export class Gallery {
   // un mort de la tenue choisie : modèle demandé au fil à part, puis il bouge sur place ou tombe
   showDead(k) { this.clear(); this.id = 'mort_' + k; this.look = k; this.dm = 'Shuffle'; this.t = 0; this.cy = 0.92; this.radius = 1.06; this.setDisc(0.95); this.zoom = 1; this.tris = 0; this.undead(0.016); }
   undead(dt) {
-    const H = this.horde, at = this.at; if (!this.body2) { const l = H.lods(this.look); if (!l) return; this.body2 = new Dead({ S: this.pipe.S, opaque: this.opaque, shadow: this.shadow }, this.q); this.deadCol = new Colliders({ waterLevel: () => -999, height: () => at.y, normal: FLAT.normal }); this.tris = l[0].index.count / 3; this.newDead(); this.onTris?.(this.tris); }
-    const b = this.body2, F = FALLS[this.dm]; this.t += dt; if (F[3]) { if (this.t > 5.2) this.newDead(); if (this.t > 1.1 && !b.rag) { const dir = F[3] === 'shR' ? [-0.35, 0.05, -1] : [0.05, 0.05, -1], p = b.bone({ hed: BI.head, knL: BI.shinL, shR: BI.armR, pel: BI.spine }[F[3]], new THREE.Vector3()); b.collapse(p, new THREE.Vector3(...dir).normalize(), F[4]); } } if (b.rag) { b.fall(dt, this.deadCol); b.show(2, true); return; }
+    const H = this.horde, at = this.at; if (!this.body2) { const l = H.lods(this.look); if (!l) return; this.body2 = new Dead({ S: this.pipe.S, opaque: this.opaque, shadow: this.shadow }, this.q); this.deadCol = new Colliders({ waterLevel: () => -999, height: () => at.y, normal: FLAT.normal }); this.tris = l.L[0].index.count / 3; this.newDead(); this.onTris?.(this.tris); }
+    if (!MK.ok) return;
+    const b = this.body2, F = FALLS[this.dm]; this.t += dt; if (F[3]) { if (this.t > 5.2) this.newDead(); if (this.t > 1.1 && !b.rag) { const dir = F[3] === 'shR' ? [-0.35, 0.05, -1] : [0.05, 0.05, -1], p = b.bone({ hed: BI.head, knL: BI.shinL, shR: BI.armR, pel: BI.spine }[F[3]], new THREE.Vector3()); b.collapse(p, new THREE.Vector3(...dir).normalize(), F[4]); } } if (b.rag) { b.fall(dt, this.deadCol); dollsOf(this.deadCol).step(dt); b.show(2, true); return; }
     b.v = F[0]; b.reach = F[1]; b.crawl = F[2] || 0; b.atk = this.dm === 'Attack' ? (this.t % 1.9 < 1 ? this.t % 1.9 : -1) : -1; b.pose(dt, () => at.y, false); b.show(2, true);
   }
   newDead(k) { const b = this.body2; this.t = 0; if (!b) return; if (k) b.S = 1; this.horde.dress(b, this.look, k || 'marcheur', this.horde.lods(this.look)); const f = FALLS[this.dm], lo = f[2] || f[3]; this.cy = lo ? 0.62 : 0.92; this.radius = lo ? 1.28 : 1.06; this.setDisc(lo ? 1.75 : 0.95); b.x = this.at.x; b.y = this.at.y; b.z = this.at.z + (f[3] ? 0.85 : f[2] ? -0.25 : 0); b.yaw = 0; }
